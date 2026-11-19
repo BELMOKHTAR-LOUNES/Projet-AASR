@@ -1,0 +1,13 @@
+model,param,criterion,value,fit_seconds
+one_class_svm,"nu=0.005,gamma=scale",roc_auc,0.474852,0.197958
+one_class_svm,"nu=0.005,gamma=0.05",roc_auc,0.499104,0.22226
+one_class_svm,"nu=0.01,gamma=scale",roc_auc,0.478683,0.334887
+one_class_svm,"nu=0.01,gamma=0.05",roc_auc,0.507302,0.319951
+one_class_svm,"nu=0.05,gamma=scale",roc_auc,0.497815,1.20771
+one_class_svm,"nu=0.05,gamma=0.05",roc_auc,0.525753,1.20941
+lof,n_neighbors=10,roc_auc,0.848,2.83001
+lof,n_neighbors=20,roc_auc,0.859197,2.76282
+lof,n_neighbors=50,roc_auc,0.86432,3.03034
+kmeans,k=4,silhouette,0.39545,0.157899
+kmeans,k=8,silhouette,0.376026,0.313443
+kmeans,k=16,silhouette,0.352157,0.638337

@@ -1,0 +1,11 @@
+model_a,model_b,metric,mean_diff,lo,hi,n_valid
+isolation_forest,one_class_svm,f1,-0.120418,-0.124883,-0.115015,200
+isolation_forest,lof,f1,-0.193541,-0.199305,-0.187099,200
+isolation_forest,autoencoder,f1,-0.232204,-0.237666,-0.225809,200
+isolation_forest,kmeans,f1,0.0325964,0.0278863,0.0373333,200
+one_class_svm,lof,f1,-0.0731229,-0.0785724,-0.0673009,200
+one_class_svm,autoencoder,f1,-0.111786,-0.115915,-0.106464,200
+one_class_svm,kmeans,f1,0.153014,0.146542,0.158398,200
+lof,autoencoder,f1,-0.0386629,-0.0434436,-0.0339435,200
+lof,kmeans,f1,0.226137,0.219033,0.233206,200
+autoencoder,kmeans,f1,0.2648,0.258806,0.270981,200

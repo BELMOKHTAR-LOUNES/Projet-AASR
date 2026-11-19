@@ -1,0 +1,25 @@
+{
+  "config": {
+    "seed": 42,
+    "data_dir": "C:\\Projet_AASR\\data\\raw",
+    "out_dir": "C:\\Projet_AASR\\results",
+    "quick": false,
+    "caps": {
+      "normal_train": 20000,
+      "normal_val": 5000,
+      "normal_test": 10000,
+      "attack_test_per_family": 6000,
+      "attack_tuning_per_family": 1500
+    },
+    "epochs": 40,
+    "cv_folds": 5,
+    "n_boot": 200
+  },
+  "total_seconds": 991.5410161018372,
+  "best_hyperparameters": {
+    "nu": 0.05,
+    "gamma": 0.05,
+    "n_neighbors": 50,
+    "k": 4
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "seed": 42,
+  "caps": {
+    "normal_train": 20000,
+    "normal_val": 5000,
+    "normal_test": 10000,
+    "attack_test_per_family": 6000,
+    "attack_tuning_per_family": 1500
+  },
+  "split_sizes": {
+    "normal_train": 20000,
+    "normal_val": 5000,
+    "normal_test": 10000,
+    "attack_test": 29177,
+    "attack_tuning": 5863,
+    "attack_pollution": 23107
+  },
+  "family_split_sizes": {
+    "Analysis": {
+      "tuning": 203,
+      "test": 1219,
+      "pollution": 610
+    },
+    "Backdoor": {
+      "tuning": 188,
+      "test": 1128,
+      "pollution": 564
+    },
+    "DoS": {
+      "tuning": 550,
+      "test": 3300,
+      "pollution": 1650
+    },
+    "Exploits": {
+      "tuning": 1500,
+      "test": 6000,
+      "pollution": 8230
+    },
+    "Fuzzers": {
+      "tuning": 1500,
+      "test": 6000,
+      "pollution": 6288
+    },
+    "Generic": {
+      "tuning": 760,
+      "test": 4559,
+      "pollution": 2280
+    },
+    "Reconnaissance": {
+      "tuning": 999,
+      "test": 5995,
+      "pollution": 2997
+    },
+    "Shellcode": {
+      "tuning": 146,
+      "test": 873,
+      "pollution": 437
+    },
+    "Worms": {
+      "tuning": 17,
+      "test": 103,
+      "pollution": 51
+    }
+  },
+  "hash_overlaps": {}
+}

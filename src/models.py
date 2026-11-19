@@ -15,12 +15,14 @@ References :
 from __future__ import annotations
 
 import copy
-import os
 import time
 from abc import ABC, abstractmethod
 from typing import Any
 
 import numpy as np
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
 from sklearn.cluster import KMeans
 from sklearn.ensemble import IsolationForest
 from sklearn.neighbors import LocalOutlierFactor
@@ -171,9 +173,6 @@ class AutoencoderDetector(BaseDetector):
         self.epochs_run = 0
 
     def _build(self):
-        import torch
-        from torch import nn
-
         dims = [self.params["input_dim"]] + list(self.params["hidden"])
         modules: list[Any] = []
         for i in range(len(dims) - 1):
@@ -186,10 +185,9 @@ class AutoencoderDetector(BaseDetector):
         return nn.Sequential(*modules)
 
     def fit(self, X, X_val=None):
-        import torch
-        from torch.utils.data import DataLoader, TensorDataset
-
-        torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
+        # Petit MLP dense : 1 thread est nettement plus rapide que 4 sur ce cas
+        # (overhead de parallelisation superieur au gain, mesure sur la machine cible).
+        torch.set_num_threads(1)
         torch.manual_seed(self.seed)
         np.random.seed(self.seed)
         self.net = self._build()
@@ -215,7 +213,7 @@ class AutoencoderDetector(BaseDetector):
                 optimizer.zero_grad()
                 loss.backward()
                 optimizer.step()
-                total += float(loss) * len(xb)
+                total += float(loss.detach()) * len(xb)
             train_loss = total / len(Xt)
             val_loss = self._mse_torch(Xv) if Xv is not None else train_loss
             self.history.append(float(val_loss))
@@ -231,15 +229,11 @@ class AutoencoderDetector(BaseDetector):
         return self
 
     def _mse_torch(self, Xt):
-        import torch
-
         self.net.eval()
         with torch.no_grad():
             return float(((self.net(Xt) - Xt) ** 2).mean())
 
     def score_samples(self, X):
-        import torch
-
         self.net.eval()
         Xt = torch.from_numpy(np.clip(np.asarray(X, dtype=np.float32),
                                       -self.params["clip"], self.params["clip"]))

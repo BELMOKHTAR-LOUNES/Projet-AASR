@@ -150,7 +150,7 @@ def main() -> None:
                  "print('Scores suspects (>0.98 F1 ou >0.99 PR-AUC) :', len(perm))\n"
                  "perm"),
         ("code", "ci = pd.read_csv(TABLES / 'bootstrap_ci.csv')\n"
-                 "ci[['model', 'f1', 'lo', 'hi']]"),
+                 "ci[ci['metric'] == 'f1'][['model', 'mean', 'lo', 'hi']]"),
         ("md", "### Synthèse critique\n\n"
                "- Les familles proches du trafic normal sont les moins bien détectées : cohérent avec un score de distance.\n"
                "- Le FPR mesuré sur le test peut dériver par rapport au FPR visé sur la validation : calibrer par segment.\n"

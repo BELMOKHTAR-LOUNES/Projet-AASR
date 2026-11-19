@@ -1,0 +1,22 @@
+# Versions figees (Python 3.14, Windows 11, CPU) - reproduire avec :
+#   pip install -r requirements.txt
+# L'index CPU PyTorch est necessaire pour la version +cpu (plus legere, sans CUDA).
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+numpy==2.5.4
+pandas==3.1.1
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+joblib==1.6.0
+torch==2.15.0+cpu
+sympy==1.14.0
+networkx==3.7
+fsspec==2026.9.0
+nbformat==5.11.1
+ipykernel==7.4.0
+jupyter==1.1.1
+reportlab==5.1.0
+python-pptx==1.0.2
+pillow==13.0.0

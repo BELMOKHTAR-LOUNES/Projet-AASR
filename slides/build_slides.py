@@ -159,6 +159,7 @@ def main() -> None:
 
     # 4 - Protocole
     s = new("3. Protocole zero-day et anti-fuite", "Aucun échantillon de test ne sert au réglage")
+    add_image(s, "17_decoupage.png", top=2.6, width=22)
     add_bullets(s, [
         "Normal : 60 % train / 20 % validation (seuil) / 20 % test.",
         "Attaques : 3 pools disjoints — test (60 %), réglage (10 %), pollution (30 %).",
@@ -166,7 +167,7 @@ def main() -> None:
         "S2 leave-one-family-out : une famille F jamais utilisée, même pour le seuil F1-max.",
         "S3 pollution : 0 / 1 / 5 / 10 % d'attaques injectées dans le train.",
         "Scaler, encodeur et sélection de variables ajustés sur le NORMAL du train uniquement.",
-    ], size=15)
+    ], left=23.5, top=3.0, width=9, size=12)
 
     # 5 - Methodes
     s = new("4. Méthodes comparées", "Interface commune : score continu, plus grand = plus anomalie")
@@ -232,6 +233,7 @@ def main() -> None:
 
     # 13 - Deployement
     s = new("12. Proposition de déploiement", "Sonde réseau + pipeline quasi temps réel")
+    add_image(s, "16_deploiement.png", top=2.6, width=20)
     add_bullets(s, [
         "Sonde SPAN/TAP sur les segments critiques ; extraction Zeek / Suricata / NetFlow.",
         "Baseline normale propre collectée puis validée par les analystes (lien avec la pollution).",
@@ -239,7 +241,7 @@ def main() -> None:
         "Calibration du seuil par segment, feedback SOC, réentraînement périodique.",
         "Combinaison IDS à signatures (connu) + anomalie (inconnu) ; intégration SIEM.",
         "Volumétrie, confidentialité, évasion et empoisonnement du modèle à surveiller.",
-    ], size=14)
+    ], left=21.5, top=3.0, width=11, size=12)
 
     # 14 - Conclusion
     best = p99.sort_values("f1", ascending=False).iloc[0]

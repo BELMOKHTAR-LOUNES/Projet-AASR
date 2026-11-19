@@ -76,7 +76,7 @@ def build() -> None:
                     from PIL import Image as PILImage
                     with PILImage.open(path) as im:
                         w, h = im.size
-                    max_w = 15.5 * cm
+                    max_w = 12 * cm
                     img = Image(str(path), width=max_w, height=max_w * h / w)
                     story.append(KeepTogether([img, Paragraph(inline(caption), CAPTION)]))
                 else:

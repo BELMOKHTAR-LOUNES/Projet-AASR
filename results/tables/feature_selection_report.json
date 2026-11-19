@@ -1,0 +1,19 @@
+{
+  "n_input": 60,
+  "n_after_variance": 58,
+  "n_final": 51,
+  "dropped_constant": [
+    "label",
+    "attack_cat=Normal"
+  ],
+  "dropped_correlated": [
+    "spkts",
+    "dloss",
+    "tcprtt",
+    "trans_depth",
+    "is_ftp_login",
+    "proto=tcp",
+    "proto=udp"
+  ],
+  "corr_threshold": 0.95
+}

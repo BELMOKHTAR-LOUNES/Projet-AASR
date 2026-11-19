@@ -47,7 +47,7 @@ def plot_feature_boxplots(df: pd.DataFrame, path: str | Path) -> None:
         vals = pd.to_numeric(df[col], errors="coerce").to_numpy()[sample]
         log_vals = np.log1p(np.maximum(np.nan_to_num(vals), 0))
         ax.boxplot([log_vals[~is_attack[sample]], log_vals[is_attack[sample]]],
-                   labels=["Normal", "Attaque"], showfliers=False)
+                   tick_labels=["Normal", "Attaque"], showfliers=False)
         ax.set_title(f"{col} (log1p)")
     fig.suptitle("Distributions normal / attaque pour quelques variables cles")
     fig.tight_layout()
@@ -196,6 +196,84 @@ def plot_feature_importance(names: list[str], importances: np.ndarray,
     ax.barh([names[i] for i in order][::-1], importances[order][::-1], color="#457b9d")
     ax.set_xlabel("Importance relative")
     ax.set_title(title)
+    fig.tight_layout()
+    _save(fig, path)
+
+
+def plot_split_diagram(path: str | Path, sizes: dict[str, int] | None = None) -> None:
+    """Schema du decoupage normal / attaques et des trois scenarios."""
+    fig, ax = plt.subplots(figsize=(11, 5))
+    ax.set_xlim(0, 11)
+    ax.set_ylim(0, 5)
+    ax.axis("off")
+    blocks = [
+        (0.3, 3.3, 3.0, 1.0, "Trafic NORMAL", "#dce6f1"),
+        (4.0, 3.9, 2.0, 0.8, "Train 60 %\n(ajustements)", "#c9e4d0"),
+        (6.2, 3.9, 2.0, 0.8, "Validation 20 %\n(seuils)", "#fff0c2"),
+        (8.4, 3.9, 2.0, 0.8, "Test 20 %\n(evaluation)", "#f8d7da"),
+        (0.3, 1.4, 3.0, 1.0, "ATTAQUES", "#f8d7da"),
+        (4.0, 1.0, 2.0, 0.8, "Test 60 %\n(S1, S2)", "#f8d7da"),
+        (6.2, 1.0, 2.0, 0.8, "Reglage 10 %\n(seuil F1-max)", "#fff0c2"),
+        (8.4, 1.0, 2.0, 0.8, "Pollution 30 %\n(S3)", "#f4c7c3"),
+    ]
+    for x, y, w, h, label, color in blocks:
+        ax.add_patch(plt.Rectangle((x, y), w, h, facecolor=color,
+                                   edgecolor="#1d3557", lw=1.2))
+        ax.text(x + w / 2, y + h / 2, label, ha="center", va="center", fontsize=9)
+    for x1, x2, y in ((3.3, 4.0, 4.3), (6.0, 6.2, 4.3), (8.2, 8.4, 4.3),
+                      (3.3, 4.0, 1.4), (6.0, 6.2, 1.4), (8.2, 8.4, 1.4)):
+        ax.annotate("", xy=(x2, y), xytext=(x1, y),
+                    arrowprops=dict(arrowstyle="->", color="#1d3557", lw=1.2))
+    if sizes:
+        txt = " | ".join(f"{k}: {v:,}" for k, v in sizes.items()
+                         if k in ("normal_train", "normal_val", "normal_test",
+                                  "attack_test", "attack_tuning", "attack_pollution"))
+        ax.text(5.5, 0.25, txt, ha="center", fontsize=8, color="#555555")
+    ax.set_title("Decoupage etanche : aucun echantillon partage entre les jeux")
+    _save(fig, path)
+
+
+def plot_deployment_diagram(path: str | Path) -> None:
+    """Schema d'architecture de deploiement (boites et fleches)."""
+    fig, ax = plt.subplots(figsize=(12, 4.5))
+    ax.set_xlim(0, 12)
+    ax.set_ylim(0, 4.5)
+    ax.axis("off")
+    boxes = [
+        (0.2, 1.4, 1.9, 1.6, "Reseau\n(SPAN/TAP)"),
+        (2.6, 1.4, 2.0, 1.6, "Sonde\nZeek / Suricata"),
+        (5.2, 1.4, 2.0, 1.6, "Pipeline\nfeatures + score"),
+        (7.8, 1.4, 1.9, 1.6, "Seuil + alertes\nSIEM / SOC"),
+        (10.3, 1.4, 1.5, 1.6, "Feedback\nrecalibrage"),
+    ]
+    for x, y, w, h, label in boxes:
+        ax.add_patch(plt.Rectangle((x, y), w, h, fill=True,
+                                   facecolor="#dce6f1", edgecolor="#2b7bba", lw=1.5))
+        ax.text(x + w / 2, y + h / 2, label, ha="center", va="center", fontsize=9)
+    for i in range(len(boxes) - 1):
+        x1 = boxes[i][0] + boxes[i][2]
+        x2 = boxes[i + 1][0]
+        ax.annotate("", xy=(x2 - 0.05, 2.2), xytext=(x1 + 0.05, 2.2),
+                    arrowprops=dict(arrowstyle="->", color="#1d3557", lw=1.5))
+    ax.text(6, 3.7, "Architecture proposee : connection unique du connu (signatures) et de l'inconnu (anomalies)",
+            ha="center", fontsize=11, color="#1d3557")
+    ax.text(6, 0.6, "Baseline normale validee -> calibration par segment -> surveillance de la derive",
+            ha="center", fontsize=9, color="#555555")
+    _save(fig, path)
+
+
+def plot_prevalence(df: pd.DataFrame, path: str | Path) -> None:
+    """Effet du ratio d'attaques dans le test sur precision, rappel et PR-AUC."""
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.4))
+    for ax, metric in zip(axes, ("precision", "recall", "pr_auc")):
+        for model, g in df.groupby("model"):
+            g = g.sort_values("real_prevalence")
+            ax.plot(100 * g["real_prevalence"], g[metric], marker="o", lw=1.5,
+                    label=model)
+        ax.set(xlabel="Prevalence reelle d'attaques (%)", ylabel=metric,
+               title=f"Impact du desequilibre : {metric}")
+        ax.grid(alpha=0.25)
+    axes[0].legend(fontsize=7)
     fig.tight_layout()
     _save(fig, path)
 

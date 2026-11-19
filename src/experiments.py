@@ -31,7 +31,8 @@ from preprocessing import NormalOnlyPreprocessor
 from thresholding import (f1_optimal_threshold, percentile_threshold,
                           select_thresholds, threshold_drift)
 from visualization import (plot_class_distribution, plot_correlation_heatmap,
-                           plot_family_heatmap, plot_feature_boxplots,
+                           plot_deployment_diagram, plot_family_heatmap, plot_feature_boxplots,
+                           plot_split_diagram,
                            plot_feature_importance, plot_pr_roc,
                            plot_projection, plot_pollution,
                            plot_recall_fpr, plot_score_distributions,
@@ -128,8 +129,9 @@ def prepare(cfg: Config) -> dict[str, Any]:
                     "Projection t-SNE (echantillon)")
 
     meta = {"X": X, "X_raw": X_raw, "y": y, "fam": fam, "names": sel_names,
-            "preprocessor": pre, "audit": audit, "split_report": split_report,
-            "selected_indices": idx, "prepare_seconds": time.perf_counter() - t0}
+            "all_names": names, "preprocessor": pre, "audit": audit,
+            "split_report": split_report, "selected_indices": idx,
+            "prepare_seconds": time.perf_counter() - t0}
     print(f"[prepare] {time.perf_counter() - t0:.1f}s - {X['normal_train'].shape[1]} variables retenues")
     return meta
 
@@ -393,6 +395,55 @@ def run_cv(cfg: Config, meta: dict[str, Any], best: dict[str, Any]) -> pd.DataFr
 
 
 # ---------------------------------------------------------------------------
+# Impact de la selection de variables (avant / apres, temps d'inference)
+# ---------------------------------------------------------------------------
+def run_feature_impact(cfg: Config, meta: dict[str, Any], best: dict[str, Any],
+                       s1: dict[str, Any]) -> pd.DataFrame:
+    tables, _ = _dirs(cfg)
+    Xr, y = meta["X_raw"], meta["y"]
+    n_sel = len(meta["selected_indices"])
+    Xrf = np.vstack([Xr["normal_train"], Xr["attack_tuning"]])
+    yrf = np.r_[np.zeros(len(Xr["normal_train"]), dtype=int), y["attack_tuning"]]
+    imp = supervised_importance(Xrf, yrf, meta["all_names"], cfg.seed)
+    rf_idx = np.sort(np.argsort(-imp)[:n_sel])
+    sets = {
+        "all_features": np.arange(Xr["normal_train"].shape[1]),
+        "rf_top_analyse": rf_idx,
+        "normal_only_retenu": np.sort(meta["selected_indices"]),
+    }
+    Xte = np.vstack([Xr["normal_test"], Xr["attack_test"]])
+    yte = np.r_[y["normal_test"], y["attack_test"]]
+    s1p = pd.read_csv(tables / "s1_metrics.csv")
+    s1tf = pd.read_csv(tables / "s1_threshold_free_metrics.csv")
+    rows = []
+    for label, idx in sets.items():
+        for name in s1["dets"]:
+            if label == "normal_only_retenu":
+                r = s1p[(s1p["model"] == name) &
+                        (s1p["threshold_name"] == "p99")].iloc[0]
+                t = s1tf[s1tf["model"] == name].iloc[0]
+                rows.append({"model": name, "feature_set": label, "n_features": len(idx),
+                             "f1": r["f1"], "recall": r["recall"], "fpr": r["fpr"],
+                             "pr_auc": r["pr_auc"], "roc_auc": r["roc_auc"],
+                             "ms_per_flow": t["ms_per_flow"]})
+                continue
+            det = build_detectors(cfg, best, len(idx))[name]
+            det.timed_fit(Xr["normal_train"][:, idx], Xr["normal_val"][:, idx])
+            scores = det.score_samples(Xte[:, idx])
+            thr = percentile_threshold(det.score_samples(Xr["normal_val"][:, idx]), 99.0)
+            m = binary_metrics(yte, scores, thr)
+            m.update(threshold_free_scores(yte, scores))
+            timing = measure_inference_time(det, Xte[:min(10_000, len(Xte))][:, idx],
+                                            repeats=2)
+            rows.append({"model": name, "feature_set": label, "n_features": len(idx),
+                         "f1": m["f1"], "recall": m["recall"], "fpr": m["fpr"],
+                         "pr_auc": m["pr_auc"], "roc_auc": m["roc_auc"],
+                         "ms_per_flow": timing["ms_per_flow"]})
+        print(f"[selection] jeu '{label}' ({len(idx)} variables) evalue")
+    return _csv(rows, tables / "feature_selection_impact.csv")
+
+
+# ---------------------------------------------------------------------------
 # Audits : fuite, permutation des labels, ablation, significativite
 # ---------------------------------------------------------------------------
 def run_sanity(cfg: Config, meta: dict[str, Any], best: dict[str, Any],
@@ -444,7 +495,8 @@ def run_sanity(cfg: Config, meta: dict[str, Any], best: dict[str, Any],
            pd.read_csv(tables / "s1_metrics.csv").query("threshold_name == 'p99'").to_dict("records")}
     for name, s in s1["s_test"].items():
         ci = bootstrap_ci(yte, s, p99[name], n_boot=cfg.n_boot, seed=cfg.seed)
-        ci_rows.append({"model": name, **ci})
+        for metric in ("f1", "precision", "recall", "pr_auc"):
+            ci_rows.append({"model": name, "metric": metric, **ci[metric]})
     models = list(s1["s_test"])
     for i in range(len(models)):
         for j in range(i + 1, len(models)):
@@ -515,6 +567,26 @@ def write_summary(cfg: Config, s1: dict[str, Any], s2: pd.DataFrame,
     print("[save]", tables / "summary.md")
 
 
+def finalize(cfg: Config) -> None:
+    """Regenere uniquement les produits finaux a partir des tables deja calculees.
+
+    Utile si la derniere etape de `run_all` a ete interrompue : aucune experience
+    n'est refaite, aucun chiffre n'est modifie.
+    """
+    tables, figures = _dirs(cfg)
+    split_report = json.loads((tables / "audit_decoupage.json").read_text(encoding="utf-8"))
+    best = json.loads((tables / "best_hyperparameters.json").read_text(encoding="utf-8"))
+    plot_deployment_diagram(figures / "16_deploiement.png")
+    plot_split_diagram(figures / "17_decoupage.png", split_report["split_sizes"])
+    sanity = {"dropped_feature": pd.read_csv(tables / "sanity_ablation.csv").iloc[0]["dropped_feature"]}
+    write_summary(cfg, None, pd.read_csv(tables / "s2_family_metrics.csv"),
+                  pd.read_csv(tables / "s3_pollution.csv"), sanity)
+    stamps = [p.stat().st_mtime for p in tables.iterdir() if p.is_file()]
+    elapsed = max(stamps) - min(stamps) if stamps else 0.0
+    _json({"config": asdict(cfg), "total_seconds": elapsed,
+           "best_hyperparameters": best}, tables / "run_metadata.json")
+
+
 def run_all(cfg: Config | None = None) -> dict[str, Any]:
     cfg = cfg or Config()
     _dirs(cfg)
@@ -524,12 +596,17 @@ def run_all(cfg: Config | None = None) -> dict[str, Any]:
     s1 = run_s1(cfg, meta, best)
     s2 = run_s2(cfg, meta, s1)
     s3 = run_s3(cfg, meta, best, s1)
+    impact = run_feature_impact(cfg, meta, best, s1)
     cv = run_cv(cfg, meta, best)
     sanity = run_sanity(cfg, meta, best, s1)
+    plot_deployment_diagram(Path(cfg.out_dir) / "figures" / "16_deploiement.png")
+    plot_split_diagram(Path(cfg.out_dir) / "figures" / "17_decoupage.png",
+                       meta["split_report"]["split_sizes"])
     write_summary(cfg, s1, s2, s3, sanity)
     _json({"config": asdict(cfg), "total_seconds": time.perf_counter() - t0,
            "best_hyperparameters": best}, Path(cfg.out_dir) / "tables" / "run_metadata.json")
     print(f"[done] {time.perf_counter() - t0:.1f}s")
     return {"config": cfg, "meta": {k: v for k, v in meta.items()
                                     if k not in ("X", "X_raw")},
-            "s1": s1, "s2": s2, "s3": s3, "cv": cv, "sanity": sanity}
+            "s1": s1, "s2": s2, "s3": s3, "impact": impact, "cv": cv,
+            "sanity": sanity}

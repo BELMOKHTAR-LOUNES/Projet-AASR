@@ -1,0 +1,28 @@
+{
+  "rows_in": 257673,
+  "cols_in": 45,
+  "dropped_id_columns": [
+    "id"
+  ],
+  "non_finite_rows": 0,
+  "duplicate_rows_removed": 94928,
+  "constant_columns_removed": [],
+  "rows_out": 162745,
+  "cols_out": 44,
+  "class_counts": {
+    "0": 85722,
+    "1": 77023
+  },
+  "family_counts": {
+    "Normal": 85722,
+    "Exploits": 27434,
+    "Fuzzers": 20960,
+    "Reconnaissance": 9991,
+    "Generic": 7599,
+    "DoS": 5500,
+    "Analysis": 2032,
+    "Backdoor": 1880,
+    "Shellcode": 1456,
+    "Worms": 171
+  }
+}

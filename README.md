@@ -41,7 +41,9 @@ d'attaques, étiquetage plus fiable (CIC-IDS2017 contient des erreurs connues).
 
 ```bash
 python scripts/run_all.py            # expériences complètes (quelques dizaines de minutes)
+python scripts/run_prevalence.py     # sensibilité à la prévalence (figure 18)
 python scripts/build_notebooks.py    # régénère les 4 notebooks
+python report/build_report_md.py     # rapport Markdown depuis les CSV de résultats
 python report/build_pdf.py           # rapport PDF depuis report/rapport.md
 python slides/build_slides.py        # support de soutenance PPTX
 ```
@@ -50,6 +52,13 @@ Pour une vérification rapide du pipeline sur de petits échantillons :
 
 ```bash
 python scripts/run_all.py --quick
+```
+
+Une expérience complémentaire mesure l'effet du taux d'attaques dans le test
+(1/5/20/50 %) avec le seuil figé :
+
+```bash
+python scripts/run_prevalence.py
 ```
 
 Les résultats sont écrits dans `results/tables/` (CSV, JSON) et
@@ -85,18 +94,35 @@ data/processed/      # non versionné
 notebooks/           # 01 exploration, 02 prétraitement, 03 modèles, 04 analyse critique
 src/                 # data_loading, preprocessing, feature_selection, models,
                      # thresholding, evaluation, experiments, visualization
-scripts/             # download_data, run_all, build_notebooks
+scripts/             # download_data, run_all, run_prevalence, build_notebooks
 results/figures/     # figures générées
 results/tables/      # métriques CSV + audits JSON + synthèse
-report/              # rapport.md + rapport.pdf + build_pdf.py
+report/              # rapport.md + rapport.pdf + build_report_md.py + build_pdf.py
 slides/              # soutenance.pptx + build_slides.py
 ```
 
-## 6. Résultats clés
+## 6. Résultats clés (exécution réelle, graine 42)
 
-Voir `results/tables/summary.md` (généré à partir des exécutions) et le rapport
-`report/rapport.pdf`. Le tableau final comparatif, les courbes de dégradation par
-pollution et les intervalles de confiance bootstrap y sont reportés.
+Seuil p99 choisi sur la validation normale (1 % de FPR visé) :
+
+| Modèle | Précision | Rappel | F1 | PR-AUC | ROC-AUC | FPR | ms/flux |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Isolation Forest | 0.945 | 0.075 | 0.140 | 0.886 | 0.756 | 0.0128 | 0.0130 |
+| One-Class SVM | 0.977 | 0.150 | 0.260 | 0.818 | 0.557 | 0.0105 | 0.1000 |
+| LOF | 0.980 | 0.200 | 0.333 | 0.947 | 0.874 | 0.0121 | 0.0516 |
+| Autoencodeur | 0.984 | 0.229 | 0.371 | 0.929 | 0.808 | 0.0106 | 0.0008 |
+| K-means | 0.937 | 0.057 | 0.107 | 0.868 | 0.730 | 0.0112 | 0.0007 |
+
+Points saillants : l'autoencodeur a le meilleur F1 (0,371) et le débit le plus
+élevé, le LOF la meilleure PR-AUC (0,947). Le rappel reste limité à FPR ≈ 1 % —
+c'est le compromis opérationnel central. En zero-day par famille, `Generic` est
+bien détectée (rappel jusqu'à 0,730) alors que `Shellcode` et `Analysis` sont
+quasi invisibles (≤ 0,09). À 10 % de pollution, le rappel moyen passe de
+0,142 à 0,034 (-0,108). Aucun score ≥ 0,98 de F1 ou ≥ 0,99 de PR-AUC n'a été
+observé.
+
+Détails complets : `results/tables/summary.md`, les CSV de métriques, les
+figures et le rapport PDF.
 
 ## 7. Sources citées
 
