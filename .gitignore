@@ -1,0 +1,27 @@
+# Donnees brutes et intermediaires (jamais versionnees)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Python / environnements
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Modeles entraines (volumineux, recreables par le code)
+*.joblib
+*.pkl
+*.pt
+*.h5
+*.keras
+
+# Fichiers systeme
+.DS_Store
+Thumbs.db
+
+# Sorties temporaires
+*.log

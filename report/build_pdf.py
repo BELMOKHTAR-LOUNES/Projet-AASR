@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Convertit le rapport Markdown en PDF avec ReportLab.
+
+Seul un sous-ensemble simple de Markdown est utilise (titres, paragraphes,
+listes, tableaux pipe, images et legendes). Le fichier source reste
+``report/rapport.md`` ; le PDF est un produit derive, toujours regenerate apres
+une execution des experiences.
+
+Reference : https://www.reportlab.com/docs/reportlab-userguide.pdf
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_JUSTIFY
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph,
+                                SimpleDocTemplate, Spacer, Table, TableStyle)
+
+ROOT = Path(__file__).resolve().parent
+SRC = ROOT / "rapport.md"
+OUT = ROOT / "rapport.pdf"
+
+styles = getSampleStyleSheet()
+BODY = ParagraphStyle("body", parent=styles["BodyText"], fontSize=9.2, leading=13.2,
+                      alignment=TA_JUSTIFY, spaceAfter=6)
+H1 = ParagraphStyle("h1", parent=styles["Heading1"], fontSize=15, leading=19,
+                    spaceBefore=12, spaceAfter=8, textColor=colors.HexColor("#1d3557"))
+H2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=11.5, leading=15,
+                    spaceBefore=10, spaceAfter=5, textColor=colors.HexColor("#2b7bba"))
+H3 = ParagraphStyle("h3", parent=styles["Heading3"], fontSize=10, leading=13,
+                    spaceBefore=7, spaceAfter=4)
+CAPTION = ParagraphStyle("caption", parent=BODY, fontSize=7.8, leading=10,
+                         alignment=1, textColor=colors.HexColor("#555555"), spaceAfter=10)
+LIST = ParagraphStyle("list", parent=BODY, leftIndent=12, bulletIndent=3, spaceAfter=3)
+
+
+def inline(text: str) -> str:
+    """Echappement XML + gras/italique/code-present dans le Markdown."""
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = re.sub(r"`([^`]+)`", r'<font face="Courier">\1</font>', text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<i>\1</i>", text)
+    return text
+
+
+def _page_number(canvas, doc):
+    canvas.saveState()
+    canvas.setFont("Helvetica", 7.5)
+    canvas.setFillColor(colors.HexColor("#666666"))
+    canvas.drawRightString(A4[0] - 1.8 * cm, 1.0 * cm, f"Page {doc.page}")
+    canvas.drawString(1.8 * cm, 1.0 * cm, "Projet AASR - detection d'anomalies zero-day")
+    canvas.restoreState()
+
+
+def build() -> None:
+    lines = SRC.read_text(encoding="utf-8").splitlines()
+    story = []
+    i = 0
+    while i < len(lines):
+        line = lines[i].rstrip()
+        if not line.strip():
+            i += 1
+            continue
+        if line.startswith("![") and "]" in line:
+            m = re.match(r"!\[(.*?)\]\((.*?)\)", line)
+            if m:
+                caption, rel = m.groups()
+                path = (ROOT / rel).resolve()
+                if path.exists():
+                    from PIL import Image as PILImage
+                    with PILImage.open(path) as im:
+                        w, h = im.size
+                    max_w = 15.5 * cm
+                    img = Image(str(path), width=max_w, height=max_w * h / w)
+                    story.append(KeepTogether([img, Paragraph(inline(caption), CAPTION)]))
+                else:
+                    story.append(Paragraph(f"[Figure manquante : {rel}]", CAPTION))
+                i += 1
+                continue
+        if line.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s:|-]+\|$", lines[i + 1].strip()):
+            header = [c.strip() for c in line.strip().strip("|").split("|")]
+            i += 2
+            data = [header]
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                data.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+                i += 1
+            table = Table([[Paragraph(inline(c), ParagraphStyle("cell", parent=BODY, fontSize=7.4,
+                                                                leading=9.2)) for c in row]
+                           for row in data], repeatRows=1, hAlign="LEFT")
+            n = len(header)
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#dce6f1")),
+                ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#9fb3c8")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 3),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f4f7fa")]),
+            ]))
+            story.append(table)
+            story.append(Spacer(1, 8))
+            continue
+        if line.startswith("### "):
+            story.append(Paragraph(inline(line[4:]), H3))
+        elif line.startswith("## "):
+            story.append(Paragraph(inline(line[3:]), H2))
+        elif line.startswith("# "):
+            story.append(Paragraph(inline(line[2:]), H1))
+        elif line.strip() == "\\newpage" or line.strip() == "---":
+            story.append(PageBreak())
+        elif line.startswith("- "):
+            story.append(Paragraph("&bull; " + inline(line[2:]), LIST))
+        else:
+            story.append(Paragraph(inline(line), BODY))
+        i += 1
+
+    doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=1.8 * cm,
+                            rightMargin=1.8 * cm, topMargin=1.7 * cm,
+                            bottomMargin=1.6 * cm,
+                            title="Detection d'anomalies zero-day - Rapport AASR",
+                            author="Projet AASR Sujet 2")
+    doc.build(story, onFirstPage=_page_number, onLaterPages=_page_number)
+    print(f"[save] {OUT}")
+
+
+if __name__ == "__main__":
+    build()
