@@ -234,8 +234,6 @@ Cinq détecteurs non supervisés ont été comparés sur UNSW-NB15 dans trois sc
 
 Perspectives : (1) test croisé sur CIC-IDS2017 après correction de ses étiquettes, (2) ensemble pondéré réduisant la variance entre modèles, (3) seuils adaptatifs par segment et agrégation temporelle, (4) détection de dérive en ligne avec réentraînement automatique validé, (5) features temporelles multi-flux pour les attaques discrètes.
 
-Une version Jupyter autonome de l'ensemble du pipeline est fournie dans `notebooks/00_projet_complet.ipynb` : elle rejoue, cellule par cellule, le chargement, le nettoyage, le découpage, le prétraitement, les cinq détecteurs et les trois scénarios. Le guide `report/guide_code.pdf` commente chaque ligne de code de ce notebook. Les chiffres du présent rapport proviennent toutefois de `scripts/run_all.py`, exécution de référence.
-
 ## 10. Bibliographie
 
 - Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). *Isolation Forest*. ICDM. <https://ieeexplore.ieee.org/document/4781136>
