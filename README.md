@@ -1,5 +1,7 @@
 # Détection d'anomalies non supervisée — attaques zero-day (UNSW-NB15)
 
+👉 **Tu veux juste comprendre le projet ?** Lis `INSTRUCTIONS.md` (1 page, langage simple).
+
 Projet Master 1 AASR, sujet 2. On entraîne cinq détecteurs sur du **trafic réseau normal uniquement**, puis on mesure leur capacité à détecter des attaques jamais vues.
 
 Méthodes comparées : Isolation Forest, One-Class SVM, LOF, autoencodeur, K-means.
