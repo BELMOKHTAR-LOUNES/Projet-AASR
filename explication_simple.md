@@ -269,4 +269,6 @@ C'est un bon point de comparaison («baseline naïve »), pas un bon détecteur 
 - Rapport complet (15 pages) : `report/rapport.pdf`
 - Soutenance (16 diapositives) : `slides/soutenance.pptx`
 - Code des modèles : `src/models.py`
+- Projet rejoué dans Jupyter : `notebooks/00_projet_complet.ipynb`
+- Guide PDF expliquant chaque ligne de ce notebook : `report/guide_code.pdf`
 - Commande de reproduction : `python scripts/run_all.py`

@@ -480,6 +480,13 @@ def main() -> None:
         "réentraînement automatique validé, (5) features temporelles multi-flux pour les "
         "attaques discrètes.")
     add("")
+    add("Une version Jupyter autonome de l'ensemble du pipeline est fournie dans "
+        "`notebooks/00_projet_complet.ipynb` : elle rejoue, cellule par cellule, le chargement, "
+        "le nettoyage, le découpage, le prétraitement, les cinq détecteurs et les trois scénarios. "
+        "Le guide `report/guide_code.pdf` commente chaque ligne de code de ce notebook. Les "
+        "chiffres du présent rapport proviennent toutefois de `scripts/run_all.py`, exécution "
+        "de référence.")
+    add("")
     add("## 10. Bibliographie")
     add("")
     add("- Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). *Isolation Forest*. ICDM. "

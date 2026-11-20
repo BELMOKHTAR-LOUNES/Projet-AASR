@@ -42,7 +42,8 @@ d'attaques, étiquetage plus fiable (CIC-IDS2017 contient des erreurs connues).
 ```bash
 python scripts/run_all.py            # expériences complètes (quelques dizaines de minutes)
 python scripts/run_prevalence.py     # sensibilité à la prévalence (figure 18)
-python scripts/build_notebooks.py    # régénère les 4 notebooks
+python scripts/build_notebooks.py    # régénère les 4 notebooks d'analyse
+python scripts/build_jupyter_guide.py # notebook complet + guide PDF ligne par ligne
 python report/build_report_md.py     # rapport Markdown depuis les CSV de résultats
 python report/build_pdf.py           # rapport PDF depuis report/rapport.md
 python slides/build_slides.py        # support de soutenance PPTX
@@ -64,6 +65,16 @@ python scripts/run_prevalence.py
 Les résultats sont écrits dans `results/tables/` (CSV, JSON) et
 `results/figures/` (PNG). Le fichier `results/tables/summary.md` donne la
 synthèse générée automatiquement.
+
+**Travailler soi-même dans Jupyter** : ouvrez
+`notebooks/00_projet_complet.ipynb`. Il rejoue tout le projet, cellule par
+cellule, avec du code autonome (aucun import de `src/`) et une table qui
+explique chaque ligne. Le même contenu est imprimé dans
+`report/guide_code.pdf` (21 pages). Ce notebook écrit ses propres résultats
+dans `results/jupyter/` pour ne pas écraser l'exécution de référence. Exécuté
+avec la graine 42, il reproduit exactement les métriques S1 et S3 du rapport
+(vérification : `python scripts/check_notebook.py`). Relancer le générateur
+avec `--force` écrase les sorties déjà calculées du notebook.
 
 ## 4. Protocole (anti-fuite)
 
@@ -91,13 +102,14 @@ médiane + k·MAD).
 README.md, requirements.txt, .gitignore
 data/raw/            # non versionné
 data/processed/      # non versionné
-notebooks/           # 01 exploration, 02 prétraitement, 03 modèles, 04 analyse critique
+notebooks/           # 00 projet complet (Jupyter), 01 exploration, 02 prétraitement,
+                     # 03 modèles, 04 analyse critique
 src/                 # data_loading, preprocessing, feature_selection, models,
                      # thresholding, evaluation, experiments, visualization
 scripts/             # download_data, run_all, run_prevalence, build_notebooks
 results/figures/     # figures générées
 results/tables/      # métriques CSV + audits JSON + synthèse
-report/              # rapport.md + rapport.pdf + build_report_md.py + build_pdf.py
+report/              # rapport.md/pdf + guide_code.md/pdf + build_report_md.py + build_pdf.py
 slides/              # soutenance.pptx + build_slides.py
 ```
 

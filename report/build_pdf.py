@@ -11,6 +11,7 @@ Reference : https://www.reportlab.com/docs/reportlab-userguide.pdf
 
 from __future__ import annotations
 
+import argparse
 import re
 from pathlib import Path
 
@@ -20,7 +21,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph,
-                                SimpleDocTemplate, Spacer, Table, TableStyle)
+                                SimpleDocTemplate, Spacer, Table, TableStyle,
+                                XPreformatted)
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "rapport.md"
@@ -38,6 +40,9 @@ H3 = ParagraphStyle("h3", parent=styles["Heading3"], fontSize=10, leading=13,
 CAPTION = ParagraphStyle("caption", parent=BODY, fontSize=7.8, leading=10,
                          alignment=1, textColor=colors.HexColor("#555555"), spaceAfter=10)
 LIST = ParagraphStyle("list", parent=BODY, leftIndent=12, bulletIndent=3, spaceAfter=3)
+CODE = ParagraphStyle("code", parent=BODY, fontName="Courier", fontSize=7.0, leading=8.6,
+                      backColor=colors.HexColor("#f2f4f7"), borderColor=colors.HexColor("#c9d3df"),
+                      borderWidth=0.4, borderPadding=5, alignment=0, spaceAfter=8)
 
 
 def inline(text: str) -> str:
@@ -58,12 +63,29 @@ def _page_number(canvas, doc):
     canvas.restoreState()
 
 
-def build() -> None:
-    lines = SRC.read_text(encoding="utf-8").splitlines()
+def build(src: Path = SRC, out: Path = OUT) -> None:
+    lines = src.read_text(encoding="utf-8").splitlines()
     story = []
     i = 0
+    in_code = False
+    code_buf: list[str] = []
     while i < len(lines):
         line = lines[i].rstrip()
+        # Blocs de code debutes par ``` : rendus monospace avec XPreformatted.
+        if line.startswith("```"):
+            if in_code:
+                escaped = "\n".join(code_buf).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                story.append(XPreformatted(escaped, CODE))
+                story.append(Spacer(1, 2))
+                code_buf, in_code = [], False
+            else:
+                in_code = True
+            i += 1
+            continue
+        if in_code:
+            code_buf.append(lines[i])
+            i += 1
+            continue
         if not line.strip():
             i += 1
             continue
@@ -119,14 +141,18 @@ def build() -> None:
             story.append(Paragraph(inline(line), BODY))
         i += 1
 
-    doc = SimpleDocTemplate(str(OUT), pagesize=A4, leftMargin=1.8 * cm,
+    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=1.8 * cm,
                             rightMargin=1.8 * cm, topMargin=1.7 * cm,
                             bottomMargin=1.6 * cm,
-                            title="Detection d'anomalies zero-day - Rapport AASR",
+                            title=f"Projet AASR - {src.stem}",
                             author="Projet AASR Sujet 2")
     doc.build(story, onFirstPage=_page_number, onLaterPages=_page_number)
-    print(f"[save] {OUT}")
+    print(f"[save] {out}")
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--src", type=Path, default=SRC, help="Markdown source")
+    parser.add_argument("--out", type=Path, default=OUT, help="PDF de sortie")
+    args = parser.parse_args()
+    build(args.src, args.out)
