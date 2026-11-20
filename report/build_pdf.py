@@ -20,7 +20,7 @@ from reportlab.lib.enums import TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph,
+from reportlab.platypus import (HRFlowable, Image, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle,
                                 XPreformatted)
 
@@ -43,6 +43,20 @@ LIST = ParagraphStyle("list", parent=BODY, leftIndent=12, bulletIndent=3, spaceA
 CODE = ParagraphStyle("code", parent=BODY, fontName="Courier", fontSize=7.0, leading=8.6,
                       backColor=colors.HexColor("#f2f4f7"), borderColor=colors.HexColor("#c9d3df"),
                       borderWidth=0.4, borderPadding=5, alignment=0, spaceAfter=8)
+
+# Styles de la page de garde (bloc <!-- COVER --> ... <!-- /COVER -->).
+COVER_SMALL = ParagraphStyle("cover_small", parent=BODY, alignment=1, fontSize=8.4,
+                             leading=11, textColor=colors.HexColor("#444444"), spaceAfter=1)
+COVER_CENTER = ParagraphStyle("cover_center", parent=BODY, alignment=1, fontSize=10,
+                              leading=14, spaceAfter=2)
+COVER_BOLD = ParagraphStyle("cover_bold", parent=COVER_CENTER, fontName="Helvetica-Bold",
+                            fontSize=10.5, leading=14, spaceBefore=2, spaceAfter=3)
+COVER_TITLE = ParagraphStyle("cover_title", parent=COVER_BOLD, fontSize=17, leading=21,
+                             textColor=colors.HexColor("#1d3557"), spaceBefore=6, spaceAfter=8)
+COVER_THEME = ParagraphStyle("cover_theme", parent=COVER_BOLD, fontSize=12.5, leading=16,
+                             textColor=colors.HexColor("#2b7bba"), spaceAfter=2)
+
+FOOTER_TEXT = "Projet AASR - detection d'anomalies zero-day"
 
 
 def inline(text: str) -> str:
@@ -70,11 +84,13 @@ def _page_number(canvas, doc):
     canvas.setFont("Helvetica", 7.5)
     canvas.setFillColor(colors.HexColor("#666666"))
     canvas.drawRightString(A4[0] - 1.8 * cm, 1.0 * cm, f"Page {doc.page}")
-    canvas.drawString(1.8 * cm, 1.0 * cm, "Projet AASR - detection d'anomalies zero-day")
+    canvas.drawString(1.8 * cm, 1.0 * cm, FOOTER_TEXT)
     canvas.restoreState()
 
 
 def build(src: Path = SRC, out: Path = OUT) -> None:
+    global FOOTER_TEXT
+    FOOTER_TEXT = "Projet AASR - detection d'anomalies zero-day"
     lines = src.read_text(encoding="utf-8").splitlines()
     story = []
     i = 0
@@ -82,6 +98,37 @@ def build(src: Path = SRC, out: Path = OUT) -> None:
     code_buf: list[str] = []
     while i < len(lines):
         line = lines[i].rstrip()
+        # Pied de page configurable : <!-- footer: texte -->
+        if line.startswith("<!-- footer:") and line.endswith("-->"):
+            FOOTER_TEXT = line[len("<!-- footer:"):-3].strip()
+            i += 1
+            continue
+        # Page de garde : <!-- COVER --> ... <!-- /COVER --> puis saut de page.
+        if line.strip() == "<!-- COVER -->":
+            i += 1
+            while i < len(lines) and lines[i].strip() != "<!-- /COVER -->":
+                raw = lines[i].strip()
+                if raw.startswith("@space@"):
+                    try:
+                        pts = float(raw[len("@space@"):])
+                    except ValueError:
+                        pts = 8
+                    story.append(Spacer(1, pts))
+                elif raw == "@rule@":
+                    story.append(HRFlowable(width="70%", thickness=0.8,
+                                            color=colors.HexColor("#1d3557"),
+                                            spaceBefore=3, spaceAfter=3, hAlign="CENTER"))
+                else:
+                    for marker, style in (("@small@", COVER_SMALL), ("@center@", COVER_CENTER),
+                                          ("@bold@", COVER_BOLD), ("@title@", COVER_TITLE),
+                                          ("@theme@", COVER_THEME)):
+                        if raw.startswith(marker):
+                            story.append(Paragraph(inline(raw[len(marker):]), style))
+                            break
+                i += 1
+            i += 1
+            story.append(PageBreak())
+            continue
         # Blocs de code debutes par ``` : rendus monospace avec XPreformatted.
         if line.startswith("```"):
             if in_code:
