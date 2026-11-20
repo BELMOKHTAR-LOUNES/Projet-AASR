@@ -13,7 +13,7 @@ L'idée est simple : on apprend à la machine à reconnaître le **trafic normal
 | À rendre | Où le trouver |
 |---|---|
 | Un rapport de 10 à 15 pages | `report/rapport.pdf` |
-| Un support de soutenance (16 diapos) | `slides/soutenance.pptx` |
+| Un support de soutenance (15 diapos avec le texte à dire) | `slides/soutenance.pptx` |
 | Un dossier Git propre | tout le dépôt |
 | Le code qui tourne | `src/`, `scripts/`, `notebooks/` |
 

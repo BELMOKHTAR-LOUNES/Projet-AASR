@@ -1,248 +1,283 @@
-# Détection d'anomalies non supervisée : attaques zero-day sur UNSW-NB15
+# Détection d'anomalies non supervisée — attaques zero-day
 
-**Projet AASR — Master 1 — Sujet 2.** Rapport généré à partir des exécutions réelles de `scripts/run_all.py` (graine **42**, durée totale **16.5 min**). Machines : Intel64 Family 6 Model 140 Stepping 1, GenuineIntel, Windows 11, Python 3.14.3. Toutes les valeurs ci-dessous sont issues des fichiers CSV de `results/tables/` ; aucun chiffre n'a été inventé.
+Rapport de projet — Master 1 AASR, sujet 2. Jeu de données : UNSW-NB15.
+Tous les chiffres viennent d'une exécution réelle de `scripts/run_all.py` (graine 42, 5 plis, 200 tirages bootstrap).
 
-\newpage
+---
 
-## 1. Introduction et problématique
+## 1. Le problème en une page
 
-Les systèmes de détection d'intrusion classiques reposent sur des signatures : ils sont efficaces contre les attaques connues mais aveugles face à une famille jamais observée (*zero-day*). L'approche étudiée ici inverse le problème : on apprend une **modèle du trafic normal** et on signale tout écart. Le trafic malveillant n'est donc pas nécessaire à l'apprentissage, ce qui correspond à la réalité d'un réseau où l'on dispose de baseline propre mais pas d'attaques futures étiquetées.
+Un réseau reçoit des millions de connexions par jour. Les attaquants inventent sans cesse de nouvelles attaques. Une signature connue ne suffit donc pas.
 
-Trois difficultés structurent le travail. (1) Le **seuil d'anomalie** est un choix opérationnel, pas un hyperparamètre comme les autres : un score continu doit être converti en alerte, et ce choix contrôle directement le taux de faux positifs. (2) Le **taux de faux positifs (FPR)** est souvent le vrai facteur limitant : avec un million de flux par jour, un FPR de 1 % produit 10 000 alertes fausses quotidiennes. (3) La **pollution** de la baseline — du trafic malveillant mélangé au trafic normal — peut rendre l'anomalie « normale » aux yeux du modèle. Ces trois points sont traités explicitement dans le protocole (seuils multiples, métriques orientées sécurité, scénario S3).
+**Question du projet :** peut-on apprendre à reconnaître le trafic normal, puis repérer automatiquement une attaque jamais vue ?
 
-Les cinq méthodes imposées — Isolation Forest, One-Class SVM, Local Outlier Factor, autoencodeur et K-means — sont comparées sur **les mêmes données, les mêmes scores et les mêmes métriques**, avec une interface commune `fit` / `score_samples` (`src/models.py`). La question finale est double : quelle méthode détecte le mieux les familles invisibles, et à quel coût opérationnel (FPR, latence, robustesse).
+On appelle cela de la **détection d'anomalies non supervisée**. « Non supervisée » signifie qu'on ne donne pas d'étiquettes d'attaque au modèle pendant l'apprentissage. Le modèle voit seulement du trafic normal. Ce qui s'en écarte est signalé.
 
-## 2. État de l'art court et jeu de données
+**Trois difficultés sont étudiées :**
 
-La détection d'anomalies non supervisée en réseau utilise historiquement des méthodes de distance ou d'isolation : Isolation Forest isole les points en coupant aléatoirement l'espace des caractéristiques (Liu *et al.*, 2008), le One-Class SVM apprend une frontière enveloppante autour du normal (Schölkopf *et al.*, 2001), et le Local Outlier Factor compare la densité locale d'un point à celle de ses voisins (Breunig *et al.*, 2000). Les approches par reconstruction — autoencodeurs — supposent qu'un modèle entraîné sur le normal reconstruira mal une attaque. Enfin, K-means fournit un score naturel : la distance au centroïde le plus proche.
+1. Le choix du **seuil** : à partir de quelle valeur de suspicion déclenche-t-on une alerte ?
+2. Les **faux positifs** : une alerte sur du trafic normal. C'est le vrai problème opérationnel, car les analystes sont rapidement débordés.
+3. La **pollution** : si des attaques se sont glissées dans le trafic « normal » d'apprentissage, le modèle apprend une mauvaise référence.
 
-Le jeu **UNSW-NB15** (Moustafa et Slay, 2015) a été retenu comme dataset principal. Après nettoyage, il contient **85,722 flux normaux** et **77,023 flux d'attaques** répartis en neuf familles. Ses fichiers CSV déjà découpés (~12 Mo) sont nettement plus légers que CIC-IDS2017 (≥ 1 Go pour les fichiers de flux), et son étiquetage évite les erreurs connues de ce dernier (elles sont documentées dans les travaux de correction de CIC-IDS2017). Ce choix permet d'exécuter l'intégralité des expériences sur un CPU standard avec 16 Go de RAM.
+**Ce qui est rendu :** ce rapport, un support de soutenance de 16 diapositives, et un dépôt Git reproductible. Cinq méthodes sont comparées : Isolation Forest, One-Class SVM, LOF, autoencodeur et K-means.
 
-![Figure 1 — Composition du jeu après nettoyage (échelle log). Les familles sont très inégalement représentées : Worms et Shellcode sont rares, ce qui rendra la précision sensible au seuil.](../results/figures/01_classes.png)
+Le rapport suit ce plan : le jeu de données, la préparation, les méthodes, les résultats, l'analyse critique et une proposition de déploiement.
 
-## 3. Exploration des données
+---
 
-Les deux fichiers bruts totalisent 257 673 lignes. Le nettoyage a supprimé **94,928 doublons exacts** (par hachage des lignes), **0 lignes non finies** et 0 colonnes constantes. La colonne `id`, identifiant de ligne, a été retirée : la conserver reviendrait à fournir au modèle une variable quasi-identifiante. Cette version du CSV ne contient ni adresses IP ni ports source/destination, ce qui réduit le risque de fuite par ces champs.
+## 2. Glossaire : signification des abréviations
 
-Les variables continues importantes (`sbytes`, `dbytes`, `dur`, `rate`, `sttl`, `dttl`, `sload`, `ct_dst_ltm`) présentent des distributions très asymétriques, avec des queues longues côté attaque (figure 2). Une transformation `log1p` est donc justifiée avant normalisation. La matrice de corrélation (figure 3) montre des groupes de compteurs redondants (`ct_*`), motivant un filtre à 0,95.
+Cette table est à garder sous les yeux pendant la lecture et la soutenance.
 
-![Figure 2 — Boxplots normal/attaque (log1p) pour huit variables clés.](../results/figures/02_boxplots.png)
-
-![Figure 3 — Matrice de corrélation sur un échantillon de 6 000 flux.](../results/figures/03_correlation.png)
-
-Les projections PCA et t-SNE (figures 4 et 5), ajustées sur le **normal d'entraînement** puis appliquées à un échantillon de test, montrent une superposition partielle des deux classes : certaines attaques occupent la même région que le trafic légitime. C'est un premier indicateur — confirmé en S2 — qu'aucun modèle ne pourra atteindre une détection parfaite sans faux positifs.
-
-![Figure 4 — Projection PCA (normal vs attaque).](../results/figures/04_pca.png)
-
-![Figure 5 — Projection t-SNE sur un échantillon.](../results/figures/05_tsne.png)
-
-## 4. Prétraitement et sélection de variables
-
-Les variables catégorielles `proto`, `service` et `state` sont encodées en one-hot. Les catégories présentes moins de 10 fois dans le normal d'entraînement sont regroupées dans `_RARE_`, et une catégorie inconnue au test suit le même chemin : aucune information du test ne remonte dans l'encodeur. Les variables numériques asymétriques subissent un `log1p`, puis une normalisation robuste (médiane et écart interquartile). **Tous ces ajustements sont faits sur le normal du train uniquement**, puis appliqués aux autres jeux ; c'est la principale barrière contre la fuite de données.
-
-La sélection officielle est non supervisée : filtre de variance puis élimination des paires corrélées à plus de 0.95. Elle conserve **51 variables sur 60**. À titre de comparaison, l'importance d'un Random Forest supervisé et l'information mutuelle (figures 14 et 15, table `feature_importance.csv`) donnent un classement différent, biaisé vers les attaques présentes. En zero-day réel, ces labels n'existent pas : ces deux méthodes sont donc présentées comme analyse et benchmark optimiste, jamais comme sélection du protocole principal.
-
-![Figure 14 — Importance RandomForest (analyse, avec labels).](../results/figures/14_importance_rf.png)
-
-L'impact de la sélection a été mesuré en ré-entraînant les cinq modèles avec (a) toutes les variables, (b) les k variables les plus importantes selon un Random Forest supervisé (analyse) et (c) la sélection normal-only retenue.
-
-| Modèle | Jeu de variables | nb | F1 | PR-AUC | ms/flux |
-|---|---|---|---|---|---|
-| isolation_forest | all_features | 60 | 0.113 | 0.873 | 0.0114 |
-| one_class_svm | all_features | 60 | 0.332 | 0.907 | 0.0939 |
-| lof | all_features | 60 | 0.647 | 0.987 | 0.0502 |
-| autoencoder | all_features | 60 | 0.622 | 0.990 | 0.0007 |
-| kmeans | all_features | 60 | 0.074 | 0.887 | 0.0004 |
-| isolation_forest | rf_top_analyse | 51 | 0.117 | 0.884 | 0.0138 |
-| one_class_svm | rf_top_analyse | 51 | 0.335 | 0.910 | 0.0900 |
-| lof | rf_top_analyse | 51 | 0.635 | 0.988 | 0.0473 |
-| autoencoder | rf_top_analyse | 51 | 0.734 | 0.992 | 0.0007 |
-| kmeans | rf_top_analyse | 51 | 0.075 | 0.888 | 0.0004 |
-| isolation_forest | normal_only_retenu | 51 | 0.140 | 0.886 | 0.0130 |
-| one_class_svm | normal_only_retenu | 51 | 0.260 | 0.818 | 0.1000 |
-| lof | normal_only_retenu | 51 | 0.333 | 0.947 | 0.0516 |
-| autoencoder | normal_only_retenu | 51 | 0.371 | 0.929 | 0.0008 |
-| kmeans | normal_only_retenu | 51 | 0.107 | 0.868 | 0.0007 |
-
-Le déséquilibre n'est pas corrigé par SMOTE : dans un cadre « normal seulement », synthétiser des attaques reviendrait à injecter exactement le type de pollution que l'on cherche à étudier. La gestion du déséquilibre passe donc par (a) l'entraînement sur normal seul, (b) des métriques robustes (PR-AUC, rappel, F1, FPR) et (c) des jeux de test à prévalence variable, rapportés via la prévalence effective du test S1 et les courbes PR.
-
-Pour quantifier l'effet du déséquilibre côté test, quatre jeux de 2 000 flux ont été construits avec 1 %, 5 %, 20 % et 50 % d'attaques, en gardant le seuil p99 issu de la validation normale. La précision et la PR-AUC varient fortement avec la prévalence à score constant, ce qui montre qu'un F1 unique ne résume pas le comportement opérationnel.
-
-![Figure 6 — Effet du taux d'attaques dans le test sur la précision, le rappel et la PR-AUC (seuil p99 constant).](../results/figures/18_prevalence.png)
-
-## 5. Méthodes et protocole expérimental
-
-Chaque modèle expose un score continu « plus grand = plus anomalie » (l'opposé de `score_samples` pour Isolation Forest et LOF, l'opposé de `decision_function` pour le One-Class SVM, erreur de reconstruction pour l'autoencodeur, distance normalisée au centroïde pour K-means). Sous-échantillonnage justifié : One-Class SVM et LOF sont coûteux en CPU, l'entraînement est donc effectué sur 20,000 flux normaux, comme les autres modèles afin de garantir une comparaison sur les mêmes données.
-
-| Modèle | Paramètres retenus | Critère de réglage |
+| Abréviation | Signification complète | Explication simple |
 |---|---|---|
-| Isolation Forest | n_estimators=200, max_samples=256 | convention standard |
-| One-Class SVM | nu=0.05, gamma=0.05 | ROC-AUC sur attaques de réglage |
-| LOF | n_neighbors=50, novelty=True | ROC-AUC sur attaques de réglage |
-| Autoencodeur | d-64-32-16-32-64-d, ReLU, MSE | early stopping sur validation normale |
-| K-means | k=4 | silhouette sur le normal |
+| AASR | Architecture et Administration des Systèmes et Réseaux | Nom du master |
+| UNSW-NB15 | University of New South Wales — Network Based 2015 | Jeu de données réseau utilisé ici |
+| CIC-IDS2017 | Canadian Institute for Cybersecurity — Intrusion Detection System 2017 | Autre jeu, plus lourd, non retenu |
+| IF | Isolation Forest | Forêt d'isolation, méthode 1 |
+| SVM | Support Vector Machine | Machine à vecteurs de support |
+| OCSVM | One-Class SVM | SVM qui n'apprend qu'une seule classe : le normal |
+| LOF | Local Outlier Factor | Facteur d'anomalie local, méthode 3 |
+| AE | AutoEncoder | Autoencodeur, réseau qui recopie son entrée, méthode 4 |
+| K-means | K-moyennes | Regroupement en k groupes, méthode 5 |
+| RBF | Radial Basis Function | Noyau gaussien, donne une frontière souple au SVM |
+| ReLU | Rectified Linear Unit | Fonction d'activation simple du réseau de neurones |
+| MSE | Mean Squared Error | Erreur quadratique moyenne |
+| MLP | MultiLayer Perceptron | Réseau de neurones à plusieurs couches |
+| PCA | Principal Component Analysis | Réduction de dimensions en 2 axes |
+| t-SNE | t-distributed Stochastic Neighbor Embedding | Projection 2D pour visualiser des groupes |
+| TP | True Positive | Attaque bien détectée |
+| FP | False Positive | Fausse alerte sur du normal |
+| TN | True Negative | Normal bien classé |
+| FN | False Negative | Attaque ratée |
+| TPR | True Positive Rate | Taux de détection, identique au rappel |
+| FPR | False Positive Rate | Taux de fausses alertes |
+| FNR | False Negative Rate | Taux d'attaques ratées |
+| F1 | F-mesure (F-score) | Moyenne harmonique de la précision et du rappel |
+| ROC | Receiver Operating Characteristic | Courbe qui montre le compromis détection / fausses alertes |
+| AUC | Area Under the Curve | Aire sous une courbe : un seul chiffre pour résumer |
+| ROC-AUC | ROC Area Under the Curve | Qualité du classement normal / attaque |
+| PR-AUC | Precision-Recall Area Under the Curve | Qualité du classement, adaptée aux données déséquilibrées |
+| CV | Cross-Validation | Validation croisée, plusieurs découpages pour vérifier la stabilité |
+| MAD | Median Absolute Deviation | Écart absolu médian, mesure de dispersion robuste |
+| IQR | InterQuartile Range | Écart entre les quartiles 25 et 75 |
+| log1p | log(1 + x) | Compression des grandes valeurs |
+| CPU | Central Processing Unit | Processeur |
+| RAM | Random Access Memory | Mémoire vive |
+| CSV | Comma-Separated Values | Fichier de tableau en texte |
+| JSON | JavaScript Object Notation | Fichier de données structurées en texte |
+| PDF | Portable Document Format | Format du rapport |
+| PPTX | PowerPoint Open XML | Format des diapositives |
+| IDS | Intrusion Detection System | Système de détection d'intrusion |
+| IPS | Intrusion Prevention System | Système qui bloque l'intrusion |
+| SIEM | Security Information and Event Management | Centralisation des logs de sécurité |
+| SOC | Security Operations Center | Centre opérationnel de sécurité |
+| SPAN | Switched Port Analyzer | Copie du trafic d'un switch vers une sonde |
+| TAP | Test Access Point | Boîtier qui copie physiquement le trafic |
+| IP | Internet Protocol | Adresse réseau d'une machine |
+| TCP / UDP | Transmission Control Protocol / User Datagram Protocol | Deux façons de transporter des données sur le réseau |
 
-![Figure 5 — Schéma de découpage étanche et des trois scénarios.](../results/figures/17_decoupage.png)
+---
 
-Découpage : normal 60 % train / 20 % validation / 20 % test ; attaques 60 % test / 10 % réglage / 30 % pollution. Un contrôle par hachage (`audit_decoupage.json`) vérifie **zéro recouvrement** entre les jeux. Les trois scénarios sont :
+## 3. Le jeu de données et son exploration
 
-- **S1 Baseline** : entraînement normal, test = normal_test + toutes les attaques ; les seuils sont choisis sur la validation normale (et, pour `f1_max`, sur les attaques de réglage).
-- **S2 Zero-day par famille** : test = normal_test + une famille F ; F est exclue du jeu de réglage utilisé pour le seuil F1-max.
-- **S3 Pollution** : injection de p % d'attaques (p ∈ {0,1,5,10}) depuis un pool disjoint du test, ré-entraînement, évaluation au seuil p99 du modèle propre.
+UNSW-NB15 est un jeu de trafic réseau généré en laboratoire en 2015. Il contient des connexions étiquetées « normales » ou « attaques », avec le nom de la famille d'attaque. Il a été choisi plutôt que CIC-IDS2017 car les fichiers sont légers (environ 12 Mo) et l'étiquetage plus fiable.
 
-Une validation croisée à 5 plis sur le trafic normal complète le protocole (entraînement sur 4 plis, validation sur le pli restant + attaques de réglage). Les résultats sont des moyennes ± écarts-types.
+Les deux fichiers fournis sont découpés « à l'envers » : le fichier *training* contient surtout des attaques et le fichier *testing* surtout du normal. Ils ont donc été fusionnés puis recoupés.
 
-## 6. Résultats
+**Nettoyage :**
 
-### 6.1 Scénario S1 — comparatif
+| Étape | Résultat |
+|---|---|
+| Lignes brutes | 257 673 |
+| Colonne `id` supprimée | identifiant inutile et trompeur |
+| Doublons exacts supprimés | 94 928 |
+| Lignes restantes | 162 745 |
+| Dont trafic normal | 85 722 |
+| Dont attaques | 77 023 |
+| Familles d'attaques | 9 |
 
-Le tableau suivant donne les métriques au seuil p99 (1 % de faux positifs visés sur la validation normale). PR-AUC, ROC-AUC et temps d'inférence sont indépendants du seuil.
+Une empreinte unique a été calculée pour chaque ligne. Elle permet de vérifier qu'aucune ligne n'apparaît dans deux jeux différents. Le contrôle donne **0 recouvrement**.
 
-| Modèle | Précision | Rappel | F1 | FPR | PR-AUC | ROC-AUC |
-|---|---|---|---|---|---|---|
-| isolation_forest | 0.945 | 0.075 | 0.140 | 0.013 | 0.886 | 0.756 |
-| one_class_svm | 0.977 | 0.150 | 0.260 | 0.011 | 0.818 | 0.557 |
-| lof | 0.980 | 0.200 | 0.333 | 0.012 | 0.947 | 0.874 |
-| autoencoder | 0.984 | 0.229 | 0.371 | 0.011 | 0.929 | 0.808 |
-| kmeans | 0.937 | 0.057 | 0.107 | 0.011 | 0.868 | 0.730 |
+![Distribution des classes et des familles d'attaques.](../results/figures/01_classes.png)
 
-| Modèle | PR-AUC | ROC-AUC | ms/flux | flux/s | fausses alertes/j | train (s) |
-|---|---|---|---|---|---|---|
-| isolation_forest | 0.886 | 0.756 | 0.0130 | 76,787 | 12,800 | 1.4 |
-| one_class_svm | 0.818 | 0.557 | 0.1000 | 9,996 | 10,500 | 5.2 |
-| lof | 0.947 | 0.874 | 0.0516 | 19,396 | 12,100 | 3.1 |
-| autoencoder | 0.929 | 0.808 | 0.0008 | 1,314,990 | 10,600 | 33.9 |
-| kmeans | 0.868 | 0.730 | 0.0007 | 1,371,520 | 11,200 | 0.5 |
+Les familles sont très inégales : `Exploits` compte 27 434 attaques, alors que `Worms` n'en compte que 171. Cette différence rend la détection des familles rares difficile.
 
-Au seuil p99, le meilleur F1 est obtenu par **autoencoder** (0.371, rappel 0.229, FPR 0.0106) ; la meilleure PR-AUC par **lof** (0.947), et le débit maximal par **kmeans** (1,371,520 flux/s). Le coût opérationnel est calculé pour 1 000 000 flux/jour : chaque point de FPR correspond à 10 000 fausses alertes par jour, soit ~50 journées-analyste si un analyste traite 200 alertes/jour. Ce simple calcul montre pourquoi un FPR de 1 % est déjà difficilement soutenable en SOC.
+Une projection 2D (t-SNE, figure `05_tsne.png`) montre que certaines attaques forment des groupes séparés, tandis que d'autres se mélangent au trafic normal. C'est exactement ce que les résultats confirmeront plus loin.
 
-![Figure 6 — Distributions des scores (bornes 0,1 %–99,9 %). Une séparation nette des deux distributions est nécessaire pour un bon ROC-AUC.](../results/figures/06_scores.png)
+---
 
-![Figure 7 — Courbes précision-rappel et ROC sur le test S1.](../results/figures/07_pr_roc.png)
+## 4. Préparer les données sans tricher
 
-![Figure 8 — Rappel en fonction du FPR (échelle log). C'est le compromis réellement piloté par le seuil.](../results/figures/08_recall_fpr.png)
+La règle d'or est simple : **aucune information du jeu de test ne doit servir à préparer le modèle**.
 
-### 6.2 Choix du seuil
+Les étapes sont les suivantes :
 
-Quatre familles de stratégies sont comparées : percentiles de la validation normale (95, 99, 99,9), F1-max sur un jeu avec attaques de réglage, FPR cible lu sur les scores normaux (1 % et 0,1 %) et estimation robuste médiane + 3·MAD. Le tableau ci-dessous résume les effets pour un modèle représentatif ; la table complète `s1_metrics.csv` couvre les 5 modèles × 7 seuils.
+1. **Découpage.** Le trafic normal est réparti en 60 % apprentissage, 20 % validation, 20 % test. Les attaques sont réparties par famille en 10 % réglage, 60 % test, 30 % pollution.
+2. **Transformation des valeurs.** Les colonnes très asymétriques passent par `log(1 + x)`. Les valeurs sont ensuite centrées et réduites avec la médiane et l'écart interquartile, puis bornées entre -5 et +5.
+3. **Colonnes catégorielles.** `proto`, `service`, `state` sont encodées en colonnes numériques. Les modalités rares sont regroupées dans une catégorie `_RARE_`.
+4. **Sélection de variables.** Les colonnes quasi constantes sont retirées, puis celles qui sont corrélées à plus de 0,95 avec une autre sont éliminées. On passe de 60 à **51 variables**.
 
-| Seuil (isolation_forest) | Précision | Rappel | F1 | FPR |
-|---|---|---|---|---|
-| p95 | 0.922 | 0.210 | 0.343 | 0.0517 |
-| p99 | 0.945 | 0.075 | 0.140 | 0.0128 |
-| p99.9 | 0.333 | 0.000 | 0.001 | 0.0018 |
-| fpr_1pct | 0.945 | 0.075 | 0.140 | 0.0128 |
-| fpr_0.1pct | 0.333 | 0.000 | 0.001 | 0.0018 |
-| mad3 | 0.938 | 0.105 | 0.188 | 0.0201 |
-| f1_max | 0.791 | 0.966 | 0.869 | 0.7457 |
+Scaler, encodeur et sélection sont ajustés **uniquement sur le trafic normal d'apprentissage**. Le jeu de validation sert uniquement à choisir le seuil.
 
-Le seuil F1-max est nécessairement optimiste : il exploite des attaques connues, ce qui n'existe pas en zero-day. Les percentiles normaux contrôlent le FPR *attendu* sur la validation, mais le FPR *réel* sur le test peut dériver si la distribution du trafic change (figure 9) : c'est un argument pour recalibrer par segment et surveiller la dérive en production.
+![Schéma du découpage et des trois pools d'attaques.](../results/figures/17_decoupage.png)
 
-![Figure 9 — FPR mesuré sur la validation et sur le test pour les seuils retenus.](../results/figures/09_threshold_drift.png)
+À titre de comparaison, une sélection utilisant les étiquettes (importance Random Forest) fait monter la PR-AUC de l'autoencodeur à 0,992. Ce score presque parfait s'explique : les étiquettes ont servi à choisir les variables. C'est une fuite de données. Cette approche est donc présentée comme un avertissement, jamais comme le protocole retenu.
 
-### 6.3 Validation croisée et significativité
+---
 
-| Modèle | F1 moy. | F1 écart-t. | Rappel moy. | Rappel écart-t. | PR-AUC moy. | PR-AUC écart-t. | FPR |
-|---|---|---|---|---|---|---|---|
-| autoencoder | 0.324 | 0.022 | 0.197 | 0.016 | 0.736 | 0.011 | 0.0100 |
-| isolation_forest | 0.044 | 0.022 | 0.023 | 0.011 | 0.561 | 0.013 | 0.0101 |
-| kmeans | 0.089 | 0.021 | 0.048 | 0.012 | 0.528 | 0.018 | 0.0101 |
-| lof | 0.308 | 0.036 | 0.186 | 0.026 | 0.780 | 0.007 | 0.0100 |
-| one_class_svm | 0.251 | 0.012 | 0.146 | 0.008 | 0.477 | 0.005 | 0.0100 |
+## 5. Les cinq méthodes
 
-Les intervalles de confiance bootstrap (200 rééchantillonnages, table `bootstrap_ci.csv`) et les tests appariés (`paired_bootstrap.csv`) permettent de juger si un écart entre modèles est significatif plutôt que de commenter des différences de troisième décimale. La précision des estimateurs est résumée ci-dessous.
+Les cinq détecteurs ont la même interface : `fit(X)` pour apprendre, `score_samples(X)` pour attribuer une note. **Plus la note est grande, plus la connexion est suspecte.** Cette convention commune permet de comparer des méthodes très différentes.
 
-| Modèle | F1 | IC 2,5 % | IC 97,5 % |
-|---|---|---|---|
-| isolation_forest | 0.139 | 0.134 | 0.145 |
-| one_class_svm | 0.260 | 0.254 | 0.265 |
-| lof | 0.333 | 0.326 | 0.339 |
-| autoencoder | 0.372 | 0.366 | 0.378 |
-| kmeans | 0.107 | 0.102 | 0.112 |
+| Méthode | Idée en une phrase | Paramètre principal retenu |
+|---|---|---|
+| Isolation Forest | Une anomalie est isolée avec peu de coupures aléatoires | 200 arbres, 256 points par arbre |
+| One-Class SVM | Une bulle souple entoure le normal ; ce qui est dehors est suspect | nu = 0,05 ; gamma = 0,05 |
+| LOF | Une anomalie est dans un quartier moins dense que ses voisins | 50 voisins |
+| Autoencodeur | Un réseau recopie le normal ; une attaque est mal recopiée | 51 → 64 → 32 → 16 → 32 → 64 → 51 |
+| K-means | Une attaque est loin du centre de son groupe habituel | 4 groupes |
 
-### 6.4 Scénario S2 — zero-day par famille
+Les réglages sont choisis sur le normal de validation et sur un petit jeu d'attaques de réglage, jamais sur le test. L'autoencodeur s'arrête dès que l'erreur sur la validation cesse de baisser : c'est l'arrêt anticipé.
 
-Chaque famille est évaluée séparément, sans avoir été utilisée pour l'entraînement ni pour le seuil. La figure 10 donne le rappel au seuil p99.
+**Quatre façons de choisir le seuil sont comparées :**
 
-![Figure 10 — Rappel par famille d'attaque (S2, p99).](../results/figures/11_zero_day_families_recall.png)
+1. Percentile des scores du normal de validation : 95e, 99e, 99,9e.
+2. Seuil qui maximise le F1 sur un jeu avec attaques. Il est optimiste en zero-day, car il suppose qu'on connaît déjà les attaques.
+3. Seuil visant un taux de fausses alertes choisi, par exemple 1 % ou 0,1 %.
+4. Médiane + 3 × MAD, une mesure de dispersion résistante aux valeurs extrêmes.
 
-La famille la mieux détectée est **Generic** (rappel 0.730, autoencoder), la plus difficile **Shellcode** (rappel 0.000, isolation_forest). Les attaques dont les statistiques de flux se rapprochent du trafic normal (analyses, scans lents, peu de paquets) produisent peu d'écart dans l'espace des caractéristiques : elles sont détectées tard, voire jamais, même avec un seuil bas — et un seuil bas détruit alors la précision sur le trafic légitime.
+Le seuil utilisé dans les tableaux est le **99e percentile** : on accepte 1 % de fausses alertes sur la validation normale, puis on regarde ce qui se passe sur le test.
 
-![Figure 11 — PR-AUC par famille (S2).](../results/figures/12_zero_day_families_pr_auc.png)
+**Métriques calculées :** précision, rappel, F1, PR-AUC, ROC-AUC, FPR, FNR, matrice de confusion, temps d'inférence en millisecondes par flux, et coût opérationnel des fausses alertes. Le coût suppose un million de flux par jour et 200 alertes traitables par analyste et par jour.
 
-### 6.5 Scénario S3 — pollution de l'entraînement
+---
 
-Les attaques injectées proviennent d'un pool distinct des attaques de test. Le seuil est figé à la valeur obtenue sur le modèle propre, afin d'isoler l'effet de la pollution.
+## 6. Les trois scénarios
 
-![Figure 12 — Dégradation du rappel, du FPR et de la PR-AUC lorsque la baseline est polluée.](../results/figures/13_pollution.png)
+| Scénario | Question | Méthode |
+|---|---|---|
+| S1 — Baseline | Est-ce que ça marche en conditions normales ? | Apprentissage sur le normal, test sur normal + toutes les attaques |
+| S2 — Zero-day | Est-ce qu'une famille jamais vue est détectée ? | Une famille est cachée, y compris pour le réglage du seuil |
+| S3 — Pollution | Que se passe-t-il si le train est pollué ? | Injection de 0, 1, 5 et 10 % d'attaques, avec le seuil du modèle propre |
 
-À 10 % de pollution, la baisse moyenne de rappel est de **10.8 points** par rapport à une baseline propre. Mécanisme : l'injection déplace la « centre de gravité » du normal appris et élargit la région considérée comme légitime ; les attaques proches du normal deviennent alors indistinguables. Ce résultat justifie la procédure de validation de la baseline avant déploiement (section 8).
+---
 
-![Figure 13 — Compromis F1 / latence sur S1.](../results/figures/10_time_f1.png)
+## 7. Résultats
 
-### 6.6 Vérification des scores élevés
+### 7.1 Scénario S1 — la baseline
 
-**0 modèle(s) dépassent 0,98 de F1 ou 0,99 de PR-AUC.** Pour chaque score suspect, quatre contrôles ont été réalisés : (i) suppression des doublons par hachage avant découpage (0 recouvrement entre splits), (ii) retrait de `id` et des colonnes constantes, (iii) ajustement des scalers/encodeurs sur le normal seul, (iv) test de permutation des labels et ablation de la variable la plus discriminante.
+| Modèle | Précision | Rappel | F1 | PR-AUC | ROC-AUC | FPR | ms/flux |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Isolation Forest | 0,945 | 0,075 | 0,140 | 0,886 | 0,756 | 0,0128 | 0,0130 |
+| One-Class SVM | 0,977 | 0,150 | 0,260 | 0,818 | 0,557 | 0,0105 | 0,1000 |
+| LOF | 0,980 | 0,200 | 0,333 | **0,947** | 0,874 | 0,0121 | 0,0516 |
+| Autoencodeur | 0,984 | 0,229 | **0,371** | 0,929 | 0,808 | 0,0106 | 0,0008 |
+| K-means | 0,937 | 0,057 | 0,107 | 0,868 | 0,730 | 0,0112 | 0,0007 |
 
-Le test de permutation des labels conduit à une PR-AUC proche de la prévalence, ce qui élimine une fuite par les labels. L'ablation (table `sanity_ablation.csv`) vérifie qu'aucune variable unique ne porte toute la décision.
+**En clair :** l'autoencodeur a le meilleur F1 (0,371) et le débit le plus élevé avec K-means. Le LOF a la meilleure PR-AUC (0,947), donc le meilleur classement des flux suspects. Le rappel reste faible pour tout le monde : à 1 % de fausses alertes, on ne détecte qu'environ un quart des attaques.
 
-| Modèle | Variable retirée | F1 | PR-AUC | Rappel |
-|---|---|---|---|---|
-| isolation_forest | ct_state_ttl | 0.140 | 0.879 | 0.075 |
-| one_class_svm | ct_state_ttl | 0.256 | 0.821 | 0.147 |
-| lof | ct_state_ttl | 0.339 | 0.948 | 0.205 |
-| autoencoder | ct_state_ttl | 0.337 | 0.933 | 0.203 |
-| kmeans | ct_state_ttl | 0.080 | 0.861 | 0.042 |
+La précision paraît élevée (0,94 à 0,98), mais elle est trompeuse : les attaques représentent 74 % du jeu de test. Dans un vrai réseau, elles seraient beaucoup plus rares.
 
-## 7. Analyse critique
+![Courbes précision-rappel et ROC des cinq modèles.](../results/figures/07_pr_roc.png)
 
-### 7.1 Faux positifs
+La figure `08_recall_fpr.png` montre le rappel en fonction du taux de fausses alertes : les deux grandeurs progressent ensemble, ce qui est le compromis central du projet.
 
-Les faux positifs proviennent de trafic légitime atypique : gros transferts, connexions courtes avec compteurs inhabituels, protocoles rares. Leur coût est mesuré en fausses alertes/jour et non en pourcentage abstrait. Atténuations envisageables : seuils adaptatifs par segment (la distribution normale d'un serveur web n'est pas celle d'un poste utilisateur), listes blanches, agrégation temporelle d'alertes sur une même source, et ensemble de modèles pour réduire la variance.
+La validation croisée sur 5 plis donne des F1 plus faibles : 0,324 pour l'autoencodeur, 0,308 pour le LOF, 0,251 pour le SVM, 0,089 pour K-means et 0,044 pour Isolation Forest. Les 200 tirages bootstrap confirment l'ordre des modèles, avec par exemple un intervalle de confiance du F1 de l'autoencodeur entre 0,366 et 0,378.
 
-### 7.2 Faux négatifs
+### 7.2 Choix du seuil et dérive
 
-Les familles proches du normal et les attaques discrètes (peu de paquets, faible débit, ressemblance avec de la reconnaissance légitime) sont les plus mal détectées en S2. Un score de distance ne peut pas séparer ce qui est statistiquement identique au normal : la limite est celle des caractéristiques extraites, pas  seulement celle de l'algorithme. Un complément par détection à signatures ou par analyses temporelles multi-flux est nécessaire.
+La figure `09_threshold_drift.png` montre la dérive du taux de fausses alertes entre validation et test. Un seuil réglé sur la validation ne donne pas exactement le même taux de fausses alertes sur le test. Sur un million de flux par jour, un FPR de 1 % produit entre 10 500 et 12 800 fausses alertes, soit l'équivalent de 52 à 64 journées d'analyste. C'est le vrai coût opérationnel du projet.
 
-### 7.3 Fuite de données et biais
+### 7.3 Scénario S2 — attaques jamais vues
 
-Audit réalité : colonne `id` retirée ; doublons comptés et supprimés ; aucun IP/port dans cette version du CSV ; scaler/encodeur/sélection ajustés sur le normal du train ; seuils issus de la validation ; familles de test exclues du réglage ; hachages de lignes vérifiés entre tous les jeux. Les scores proches de 100 % font l'objet de l'enquête décrite en 6.6, et sont vérifiés par les tables d'audit.
+| Famille | Autoencodeur | Isolation Forest | LOF | One-Class SVM | K-means |
+|---|---:|---:|---:|---:|---:|
+| Generic | 0,730 | 0,468 | 0,687 | 0,537 | 0,238 |
+| Exploits | 0,303 | 0,002 | 0,260 | 0,160 | 0,015 |
+| DoS | 0,202 | 0,004 | 0,169 | 0,130 | 0,045 |
+| Worms | 0,184 | 0,010 | 0,136 | 0,155 | 0,010 |
+| Backdoor | 0,172 | 0,004 | 0,126 | 0,084 | 0,059 |
+| Analysis | 0,090 | 0,002 | 0,064 | 0,057 | 0,028 |
+| Reconnaissance | 0,050 | 0,001 | 0,037 | 0,024 | 0,012 |
+| Fuzzers | 0,039 | 0,005 | 0,021 | 0,034 | 0,026 |
+| Shellcode | 0,014 | 0,000 | 0,018 | 0,010 | 0,000 |
 
-Le dataset reste un trafic de laboratoire de 2015 : absence de TLS/chiffrement moderne, distribution artificielle des attaques, étiquetage imparfait possible. Les performances obtenues ne doivent donc pas être extrapolées telles quelles à un réseau de production. La dérive conceptuelle (*concept drift*) est la limite majeure de l'apprentissage « normal seulement » : un nouveau service légitime sera mécaniquement classé anomalie jusqu'au réentraînement.
+**En clair :** `Generic` est bien détectée. `Shellcode`, `Analysis` et `Reconnaissance` sont quasi invisibles : leurs flux ressemblent trop au trafic normal pour une méthode de distance. La détection zero-day n'est donc pas uniforme.
 
-### 7.4 Généralisation
+![Rappel par famille d'attaque en scénario zero-day.](../results/figures/11_zero_day_families_recall.png)
 
-Le test par famille (S2) fournit une proxy de généralisation plus exigeante que le test global : la performance moyenne masque les familles ratées. Un second dataset (CIC-IDS2017) n'a pas été traité ici pour des raisons de volumétrie et de fiabilité d'étiquetage ; il constituera un test croisé en perspective. Les conclusions sont donc limitées à UNSW-NB15 et aux caractéristiques NetFlow disponibles.
+### 7.4 Scénario S3 — pollution de l'apprentissage
 
-## 8. Proposition de déploiement
+| Modèle | 0 % | 1 % | 5 % | 10 % |
+|---|---:|---:|---:|---:|
+| Autoencodeur | 0,229 | 0,175 | 0,070 | 0,043 |
+| Isolation Forest | 0,075 | 0,035 | 0,031 | 0,044 |
+| K-means | 0,057 | 0,049 | 0,023 | 0,008 |
+| LOF | 0,200 | 0,145 | 0,055 | 0,033 |
+| One-Class SVM | 0,150 | 0,127 | 0,053 | 0,041 |
 
-**architecture proposée.** Un port SPAN ou un TAP alimente une sonde placée sur les segments critiques (serveurs, DMZ, accès VPN). Zeek ou Suricata (éventuellement CICFlowMeter/NetFlow) extrait les mêmes 42 caractéristiques que celles utilisées à l'entraînement ; un pipeline quasi temps réel (Kafka + worker Python) calcule le score, compare au seuil calibré par segment et pousse l'alerte vers le SIEM.
+**En clair :** le rappel moyen passe de 0,142 à 0,034 quand on injecte 10 % d'attaques. La pollution détruit la baseline. Le seuil reste celui du modèle propre, donc la baisse vient bien de l'apprentissage et pas du réglage.
 
-**baseline propre.** Avant mise en production, collecter plusieurs semaines de trafic, les filtrer avec un IDS à signatures, valider les flux restants avec les analystes, puis vérifier l'absence de familles d'attaques (le scénario S3 montre qu'1 % de pollution suffit déjà à dégrader le rappel). Recalibrer le seuil par segment à partir de cette baseline.
+![Dégradation du rappel selon le taux de pollution.](../results/figures/13_pollution.png)
 
-**modèle recommandé.** Le choix final dépend du compromis : autoencoder offre le meilleur F1 au seuil p99 (0.371), tandis que kmeans offre le meilleur débit (1,371,520 flux/s). Pour un déploiement à fort volume, la priorité est un FPR maîtrisé et une latence compatible avec le débit du segment ; les courbes de la figure 8 et le tableau 6.1 servent à arbitrer.
+### 7.5 Vérification des scores élevés
 
-![Figure 15 — Architecture de déploiement proposée (sonde réseau, pipeline de score, SIEM et boucle de feedback).](../results/figures/16_deploiement.png)
+Aucun modèle n'atteint 0,98 de F1 ni 0,99 de PR-AUC dans le protocole retenu. Le fichier `results/tables/sanity_flags.csv` est vide. Un test avec les étiquettes permutées et un test en retirant la variable la plus discriminante (`ct_state_ttl`) ont été faits : ils confirment qu'il n'y a pas de fuite dans le protocole officiel.
 
-**boucle de feedback.** Les analystes étiquettent les alertes (vrai/faux positif) ; ces retours alimentent une recalibration hebdomadaire du seuil, un réentraînement mensuel sur une fenêtre glissante de trafic validé, et une surveillance de la dérive des distributions. Les alertes sont priorisées par score et corrélées avec les signatures Suricata : connu + inconnu sont couverts en complément, pas en concurrence.
+Le seul score proche de 0,99 (PR-AUC = 0,992) apparaît quand on sélectionne les variables avec les étiquettes. Il est expliqué et rejeté plus haut.
 
-**aspects opérationnels.** Volumétrie et RAM dimensionnées d'après le débit mesuré ; journalisation minimale pour la confidentialité ; contrôle d'accès à la sonde ; surveillance de l'empoisonnement du modèle (un attaquant peut chercher à rendre son trafic « normal » en polluant la baseline) et de l'évasion (adapter progressivement son trafic vers la région normale).
+---
 
-## 9. Conclusion et perspectives
+## 8. Analyse critique
 
-Cinq détecteurs non supervisés ont été comparés sur UNSW-NB15 dans trois scénarios strictement séparés, avec quatre stratégies de seuil, une validation croisée, des intervalles de confiance et un audit de fuite. Le résultat principal n'est pas un score maximal mais un **compromis mesuré** : la détection des attaques jamais vues varie fortement selon la famille, et le FPR — souvent relégué au second plan — conditionne l'acceptabilité opérationnelle.
+**Faux positifs.** À 1 % de FPR, environ 10 000 connexions normales sur un million déclenchent une alerte. La dérive entre validation et test montre que le seuil doit être recalibré par segment de réseau. Pistes : seuils adaptatifs, listes blanches, agrégation temporelle des alertes et combinaison de plusieurs modèles.
 
-Perspectives : (1) test croisé sur CIC-IDS2017 après correction de ses étiquettes, (2) ensemble pondéré réduisant la variance entre modèles, (3) seuils adaptatifs par segment et agrégation temporelle, (4) détection de dérive en ligne avec réentraînement automatique validé, (5) features temporelles multi-flux pour les attaques discrètes.
+**Faux négatifs.** Les familles `Shellcode`, `Analysis` et `Reconnaissance` sont les plus ratées. Leurs flux sont discrets ou proches du normal : une méthode basée sur la distance ne les distingue pas. Il faudrait des features temporelles ou une agrégation sur plusieurs flux.
 
-## 10. Bibliographie
+**Fuite de données.** L'identifiant `id` a été supprimé, 94 928 doublons retirés et un audit par hachage vérifie que les jeux sont disjoints. Scaler, encodeur, sélection et seuils n'ont jamais vu le test. La sélection supervisée est montrée comme contre-exemple.
+
+**Biais du jeu.** UNSW-NB15 date de 2015 et a été généré en laboratoire. Le trafic chiffré moderne est absent. La distribution des attaques est artificielle et la famille `Worms` ne compte que 171 exemples.
+
+**Généralisation.** Les bons résultats sur `Generic` ne garantissent rien pour les autres familles. Le passage à un second jeu de données n'a pas été fait faute de temps.
+
+---
+
+## 9. Proposition de déploiement
+
+![Architecture proposée pour un déploiement réel.](../results/figures/16_deploiement.png)
+
+La sonde se place sur un point SPAN ou TAP, en sortie de passerelle ou sur un segment critique. Les flux sont extraits avec Zeek ou Suricata, puis envoyés à un pipeline temps réel.
+
+La baseline normale doit être collectée sur le réseau cible, puis nettoyée et validée avant apprentissage. C'est la réponse directe au problème de pollution.
+
+Le modèle recommandé est l'autoencodeur : meilleur F1 (0,371), temps d'inférence de 0,0008 ms par flux et robustesse correcte. Le LOF peut servir de second avis grâce à sa PR-AUC de 0,947.
+
+Le seuil est calibré par segment, avec un retour des analystes du SOC. Les alertes partent vers le SIEM, avec priorisation. Un IDS à signatures (Snort ou Suricata) couvre le connu, tandis que le détecteur d'anomalies couvre l'inconnu. Une surveillance de la dérive déclenche un réentraînement validé.
+
+Points opérationnels : volumétrie d'un million de flux par jour, ressources CPU modestes, respect de la vie privée, et risques d'évasion et d'empoisonnement du modèle.
+
+---
+
+## 10. Conclusion
+
+Cinq méthodes ont été comparées dans trois scénarios, avec quatre stratégies de seuil, une validation croisée, des intervalles de confiance et un audit de fuite. Le résultat principal n'est pas un score maximal, mais un **compromis mesuré** : la détection dépend fortement de la famille d'attaque, et le taux de fausses alertes conditionne l'acceptabilité opérationnelle.
+
+Perspectives : test croisé sur un second jeu, ensemble de modèles, seuils adaptatifs, agrégation temporelle et surveillance de dérive en ligne.
+
+---
+
+## 11. Bibliographie
 
 - Liu, F. T., Ting, K. M. & Zhou, Z.-H. (2008). *Isolation Forest*. ICDM. <https://ieeexplore.ieee.org/document/4781136>
 - Schölkopf, B. *et al.* (2001). *Estimating the Support of a High-Dimensional Distribution*. Neural Computation. <https://direct.mit.edu/neco/article/13/7/1443/7069>
 - Breunig, M. M., Kriegel, H.-P., Ng, R. T. & Sander, J. (2000). *LOF: Identifying Density-Based Local Outliers*. SIGMOD. <https://dl.acm.org/doi/10.1145/342009.335388>
-- Moustafa, N. & Slay, J. (2015). *UNSW-NB15: a comprehensive data set for network intrusion detection systems*. milcom. <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
+- Moustafa, N. & Slay, J. (2015). *UNSW-NB15: a comprehensive data set for network intrusion detection systems*. MILCOM. <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
 - Moustafa, N. & Slay, J. (2016). *The evaluation of Network Anomaly Detection Systems* (feature set). <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
-- Goodfellow, I. *et al.* (2016). *Deep Learning*, chap. autoencodeurs. <https://www.deeplearningbook.org/>
-- scikit-learn documentation — IsolationForest, OneClassSVM, LocalOutlierFactor, KMeans, métriques. <https://scikit-learn.org/stable/>
-- PyTorch documentation — `torch.nn.Module`, Adam. <https://pytorch.org/docs/stable/>
-- Miroir CSV UNSW-NB15 : <https://github.com/ColdAsYou165/dataset_UNSWNB15> ; référence du classement inversé des partitions : <https://github.com/sheatsley/datasets/blob/master/mlds/downloaders/unswnb15.py>
-- ReportLab — <https://www.reportlab.com/docs/reportlab-userguide.pdf> ; python-pptx — <https://python-pptx.readthedocs.io/> ; nbformat — <https://nbformat.readthedocs.io/>
+- Goodfellow, I. *et al.* (2016). *Deep Learning*, chapitre autoencodeurs. <https://www.deeplearningbook.org/>
+- Documentation scikit-learn. <https://scikit-learn.org/stable/>
+- Documentation PyTorch. <https://pytorch.org/docs/stable/>
+- Miroir CSV UNSW-NB15. <https://github.com/ColdAsYou165/dataset_UNSWNB15>
+- Référence du classement inversé des partitions. <https://github.com/sheatsley/datasets/blob/master/mlds/downloaders/unswnb15.py>
+- ReportLab. <https://www.reportlab.com/docs/reportlab-userguide.pdf>
+- python-pptx. <https://python-pptx.readthedocs.io/>
