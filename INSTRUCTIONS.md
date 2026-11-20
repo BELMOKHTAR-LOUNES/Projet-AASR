@@ -19,6 +19,8 @@ L'idée est simple : on apprend à la machine à reconnaître le **trafic normal
 
 Le rapport existe aussi en texte modifiable : `report/rapport.md`.
 
+Pour comprendre **chaque ligne de code** (ce qu'elle fait et pourquoi), ouvre `report/guide_code.pdf` : il explique les 12 étapes puis les 1 583 lignes du code source, une par une.
+
 ## 3. Les 5 méthodes à comparer
 
 Ce sont 5 façons différentes de dire « cette connexion est bizarre » :

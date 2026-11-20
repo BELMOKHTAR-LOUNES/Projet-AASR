@@ -1,6 +1,7 @@
 # Détection d'anomalies non supervisée — attaques zero-day (UNSW-NB15)
 
 👉 **Tu veux juste comprendre le projet ?** Lis `INSTRUCTIONS.md` (1 page, langage simple).
+👉 **Tu veux comprendre chaque ligne de code ?** Lis `report/guide_code.pdf` (79 pages).
 
 Projet Master 1 AASR, sujet 2. On entraîne cinq détecteurs sur du **trafic réseau normal uniquement**, puis on mesure leur capacité à détecter des attaques jamais vues.
 
@@ -65,8 +66,9 @@ src/                         # chargement, prétraitement, sélection, modèles,
                              # évaluation, expériences, visualisation
 scripts/                     # download_data.py, run_all.py
 results/figures/, results/tables/
-report/                      # rapport.md + rapport.pdf
+report/                      # rapport.md/pdf + guide_code.md/pdf + build_pdf.py
 slides/                      # soutenance.pptx
+scripts/build_code_guide.py  # génère le guide ligne par ligne depuis le code source
 ```
 
 ## Sources
