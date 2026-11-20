@@ -6,7 +6,7 @@ Méthodes comparées : Isolation Forest, One-Class SVM, LOF, autoencodeur, K-mea
 
 > Tous les chiffres proviennent d'exécutions réelles de `python scripts/run_all.py` (graine 42). Rien n'est codé en dur.
 
-👉 **Comprendre le projet en 1 page :** `INSTRUCTIONS.md`.
+👉 **Créer le rapport professionnel :** donner `report/brief_agent_rapport.md` à un agent IA.
 👉 **Les 14 étapes en détail, avec le pourquoi :** `report/etapes_projet_detaillees.pdf` (16 pages).
 👉 **Chaque ligne de code expliquée :** `report/guide_code.pdf` (79 pages).
 
@@ -55,7 +55,7 @@ Chaque détecteur expose `fit(X)` et `score_samples(X)` avec la convention **sco
 
 L'autoencodeur a le meilleur F1 ; le LOF la meilleure PR-AUC. En zero-day, `Generic` est bien détectée (rappel 0,730) alors que `Shellcode` et `Analysis` sont quasi invisibles. À 10 % de pollution, le rappel moyen passe de 0,142 à 0,034. Aucun score ≥ 0,98 de F1 ou ≥ 0,99 de PR-AUC n'a été observé.
 
-Détails : `results/tables/summary.md`, `report/rapport.pdf` (15 pages, glossaire complet en section 2) et `slides/soutenance.pptx` (15 diapositives avec notes de présentation · 14 min 30).
+Détails : `results/tables/summary.md` et `slides/soutenance.pptx` (15 diapositives avec notes de présentation · 14 min 30). Le rapport professionnel est à générer à partir de `report/brief_agent_rapport.md`.
 
 ## Structure
 
@@ -67,7 +67,8 @@ src/                         # chargement, prétraitement, sélection, modèles,
                              # évaluation, expériences, visualisation
 scripts/                     # download_data.py, run_all.py
 results/figures/, results/tables/
-report/                      # rapport.md/pdf + etapes_projet_detaillees.md/pdf
+report/                      # brief_agent_rapport.md (consignes pour agent IA)
+                             # + etapes_projet_detaillees.md/pdf
                              # + guide_code.md/pdf + build_pdf.py
 slides/                      # soutenance.pptx
 scripts/build_code_guide.py  # génère le guide ligne par ligne depuis le code source
@@ -83,7 +84,7 @@ scripts/build_code_guide.py  # génère le guide ligne par ligne depuis le code 
 - ReportLab : <https://www.reportlab.com/docs/reportlab-userguide.pdf>
 - python-pptx : <https://python-pptx.readthedocs.io/>
 
-Bibliographie complète (articles originaux) : section 10 du rapport.
+Bibliographie complète (articles originaux) : section 13 du `report/brief_agent_rapport.md`.
 
 ## Limites
 
