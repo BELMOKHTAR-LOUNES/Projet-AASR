@@ -1,5 +1,8 @@
-<!-- footer: Rapport de projet AASR | BELMOKHTAR Lounes, BEN CHERIF Amine | Encadrement : F. CHERIFI -->
+<!-- layout: pro -->
+<!-- footer: Rapport de projet AASR | BELMOKHTAR Lounes, BEN CHERIF Amine | Encadrement : Dr. CHERIFI -->
 <!-- COVER -->
+@logo@assets/univ_logo.png
+@space@10
 @small@Tasdawit n Bgayet
 @small@Université de Béjaïa
 @space@8
@@ -24,9 +27,9 @@
 @center@M. BEN CHERIF Amine
 @space@14
 @bold@Encadré par
-@center@M. F. CHERIFI
+@center@Dr. CHERIFI
 @space@22
-@center@Année universitaire 2025 / 2026
+@center@Année universitaire 2026 / 2027
 <!-- /COVER -->
 
 # 1. Introduction et problématique
@@ -502,7 +505,7 @@ tout ce travail.
 - Breunig, M., Kriegel, H.-P., Ng, R. et Sander, J. (2000). *LOF: Identifying Density-Based Local Outliers*. SIGMOD.
 - Goodfellow, I., Bengio, Y. et Courville, A. (2016). *Deep Learning*, chapitre sur les autoencodeurs. MIT Press.
 - Liu, F. T., Ting, K. M. et Zhou, Z.-H. (2008). *Isolation Forest*. IEEE ICDM.
-- Moustafa, N. et Slay, J. (2015). *UNSW-NB15: a comprehensive data set for network intrusion detection systems*. MILCOM.
+- Moustafa, N. et Slay, J. (2015). *UNSW-NB15: a comprehensive data set for network intrusion detection systems*. MILCOM. <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
 - Schölkopf, B., Platt, J., Shawe-Taylor, J., Smola, A. et Williamson, R. (2001). *Estimating the Support of a High-Dimensional Distribution*. Neural Computation.
 - Documentation scikit-learn : <https://scikit-learn.org/stable/>
 - Documentation PyTorch : <https://pytorch.org/docs/stable/>
@@ -510,4 +513,3 @@ tout ce travail.
 - Jeu UNSW-NB15 : <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
 - Miroir des CSV : <https://github.com/ColdAsYou165/dataset_UNSWNB15>
 - Classement inversé des partitions : <https://github.com/sheatsley/datasets>
-- Moustafa, N. et Slay, J. (2015), jeu de données : <https://research.unsw.edu.au/projects/unsw-nb15-dataset>

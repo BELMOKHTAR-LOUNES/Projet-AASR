@@ -55,7 +55,7 @@ Chaque détecteur expose `fit(X)` et `score_samples(X)` avec la convention **sco
 
 L'autoencodeur a le meilleur F1 ; le LOF la meilleure PR-AUC. En zero-day, `Generic` est bien détectée (rappel 0,730) alors que `Shellcode` et `Analysis` sont quasi invisibles. À 10 % de pollution, le rappel moyen passe de 0,142 à 0,034. Aucun score ≥ 0,98 de F1 ou ≥ 0,99 de PR-AUC n'a été observé.
 
-Rapport professionnel : `report/rapport.pdf` (14 pages, page de garde avec BELMOKHTAR Lounes, BEN CHERIF Amine, encadrement F. CHERIFI). Source Markdown : `report/rapport.md`, consignes de rédaction : `report/brief_agent_rapport.md`. Détails complémentaires : `results/tables/summary.md` et `slides/soutenance.pptx` (15 diapositives avec notes de présentation · 14 min 30).
+Rapport professionnel : `report/rapport.pdf` (14 pages, logo de l'Université de Béjaïa, BELMOKHTAR Lounes, BEN CHERIF Amine, encadrement Dr. CHERIFI, année 2026-2027). Source Markdown : `report/rapport.md`, consignes de rédaction : `report/brief_agent_rapport.md`. Détails complémentaires : `results/tables/summary.md` et `slides/soutenance.pptx` (15 diapositives avec notes de présentation · 14 min 30).
 
 ## Structure
 
