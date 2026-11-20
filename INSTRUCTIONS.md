@@ -19,6 +19,8 @@ L'idée est simple : on apprend à la machine à reconnaître le **trafic normal
 
 Le rapport existe aussi en texte modifiable : `report/rapport.md`.
 
+Les **14 étapes détaillées**, avec « ce qu'on fait / comment / pourquoi / si on ne le fait pas / preuve », sont dans `report/etapes_projet_detaillees.pdf` (16 pages).
+
 Pour comprendre **chaque ligne de code** (ce qu'elle fait et pourquoi), ouvre `report/guide_code.pdf` : il explique les 12 étapes puis les 1 583 lignes du code source, une par une.
 
 ## 3. Les 5 méthodes à comparer
