@@ -1,4 +1,3 @@
-"""Figures reproductibles : toutes les figures sont sauvegardees dans results/figures."""
 
 from __future__ import annotations
 

@@ -1,9 +1,3 @@
-"""Orchestration reproductible des experiences S1 / S2 / S3, CV et audits.
-
-Tous les resultats sont ecrits dans ``results/tables`` (CSV/JSON) et
-``results/figures`` (PNG). Aucun chiffre n'est code en dur : tout provient de
-l'execution effective des modeles.
-"""
 
 from __future__ import annotations
 

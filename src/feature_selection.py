@@ -1,19 +1,4 @@
-"""Selection de variables compatible avec le cadre « normal seulement ».
 
-References :
-  - RandomForestClassifier (importance utilisee UNIQUEMENT pour analyse) :
-    https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestClassifier.html
-  - mutual_info_classif :
-    https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.mutual_info_classif.html
-  - PCA / t-SNE :
-    https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html
-    https://scikit-learn.org/stable/modules/generated/sklearn.manifold.TSNE.html
-
-Avertissement methodologique : l'importance RandomForest et l'information
-mutuelle utilisent les labels. Elles servent a l'analyse et a un benchmark
-« optimiste », jamais au protocole zero-day principal : la selection retenue
-est calculee uniquement sur le trafic normal d'entrainement.
-"""
 
 from __future__ import annotations
 

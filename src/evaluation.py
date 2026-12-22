@@ -1,10 +1,3 @@
-"""Metriques orientees securite et cout operationnel des faux positifs.
-
-References :
-  - https://scikit-learn.org/stable/modules/model_evaluation.html
-  - average_precision_score (PR-AUC) :
-    https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html
-"""
 
 from __future__ import annotations
 

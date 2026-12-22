@@ -1,16 +1,3 @@
-"""Cinq detecteurs non supervises avec une interface commune.
-
-Convention : ``score_samples(X)`` renvoie un score CONTINU ou une valeur plus
-grande signifie « plus anomalie ». Cela permet de calculer PR-AUC / ROC-AUC et
-de choisir un seuil, independamment de la methode.
-
-References :
-  - Isolation Forest : https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html
-  - One-Class SVM : https://scikit-learn.org/stable/modules/generated/sklearn.svm.OneClassSVM.html
-  - LOF novelty : https://scikit-learn.org/stable/modules/generated/sklearn.neighbors.LocalOutlierFactor.html
-  - KMeans : https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html
-  - Autoencodeur PyTorch : https://pytorch.org/docs/stable/generated/torch.nn.Module.html
-"""
 
 from __future__ import annotations
 

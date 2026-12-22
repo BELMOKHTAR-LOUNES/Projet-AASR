@@ -1,11 +1,3 @@
-"""Pretraitement anti-fuite : tout est ajuste sur le trafic NORMAL d'entrainement.
-
-References :
-  - Feuilles de caracteristiques UNSW-NB15 :
-    https://research.unsw.edu.au/projects/unsw-nb15-dataset
-  - RobustScaler : https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.RobustScaler.html
-  - OneHotEncoder : https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.OneHotEncoder.html
-"""
 
 from __future__ import annotations
 

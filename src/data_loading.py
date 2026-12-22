@@ -1,17 +1,3 @@
-"""Chargement, audit et decoupage du jeu UNSW-NB15.
-
-Sources :
-  - Jeu de donnees : https://research.unsw.edu.au/projects/unsw-nb15-dataset
-  - Miroir CSV : https://github.com/ColdAsYou165/dataset_UNSWNB15
-  - Detection des doublons : pandas.util.hash_pandas_object
-    https://pandas.pydata.org/docs/reference/api/pandas.util.hash_pandas_object.html
-
-Regle fondamentale : toute la detecteur est entraine sur du trafic NORMAL.
-Les familles d'attaques sont partitionnees en trois pools disjoints :
-  * ``test``      : evaluation (jamais vue, y compris pour le seuil),
-  * ``tuning``    : reglage des hyperparametres / seuil F1-max (hors famille testee en zero-day),
-  * ``pollution`` : injection volontaire dans le train (scenario S3).
-"""
 
 from __future__ import annotations
 

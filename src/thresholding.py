@@ -1,14 +1,3 @@
-"""Quatre strategies de choix du seuil d'anomalie (point de vigilance n°1).
-
-References :
-  - Precision/recall et courbes ROC/PR :
-    https://scikit-learn.org/stable/modules/model_evaluation.html
-  - Estimateur MAD : https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.median_abs_deviation.html
-
-Rappel : seuil = quantile des scores sur la validation NORMALE pour les
-strategies 1/3/4. La strategie 2 (F1-max) utilise un petit jeu d'attaques de
-reglage ; elle est volontairement optimiste en zero-day et presentee comme tel.
-"""
 
 from __future__ import annotations
 
