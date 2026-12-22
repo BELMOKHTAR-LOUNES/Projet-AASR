@@ -24,7 +24,7 @@ from reportlab.platypus import (HRFlowable, Image, KeepTogether, PageBreak, Para
                                 SimpleDocTemplate, Spacer, Table, TableStyle,
                                 XPreformatted)
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent / "report"
 SRC = ROOT / "rapport.md"
 OUT = ROOT / "rapport.pdf"
 
