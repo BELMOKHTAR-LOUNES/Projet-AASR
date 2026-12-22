@@ -5,7 +5,7 @@ Réalisé par **BELMOKHTAR Lounes** et **BEN CHERIF Amine** · Encadré par **Dr
 
 On entraîne cinq détecteurs sur du **trafic réseau normal uniquement**, puis on mesure leur capacité à repérer des attaques jamais vues à l'entraînement, sans signature ni étiquette d'attaque.
 
-> **Règle de transparence :** tous les chiffres de ce dépôt proviennent d'une exécution réelle de `python scripts/run_all.py` (graine 42, durée 991,5 s). Aucun résultat n'est estimé ni codé en dur.
+> **Règle de transparence :** tous les chiffres de ce dépôt proviennent d'une exécution réelle du pipeline (graine 42, durée 991,5 s, métadonnées dans `results/tables/run_metadata.json`). Aucun résultat n'est estimé ni codé en dur.
 
 ---
 
@@ -53,7 +53,7 @@ Cinq détecteurs partagent la même interface `fit(X)` / `score_samples(X)` avec
 - **Aucun score « parfait »** : le meilleur F1 est **0,371** (autoencodeur), la meilleure PR-AUC **0,947** (LOF). Aucun F1 ≥ 0,98 ni PR-AUC ≥ 0,99 n'a été observé ; `sanity_flags.csv` est vide.
 - La précision élevée vient surtout du **déséquilibre** du jeu, pas d'une détection efficace : à 1 % de FPR, le rappel plafonne à 0,229.
 - En **zero-day (S2)**, les familles sont très inégales : rappel de l'autoencodeur **0,730** sur `Generic`, mais **0,014** sur `Shellcode`.
-- Sous **pollution (S3)**, le rappel moyen de l'autoencodeur chute de **0,142** (0 %) à **0,034** (10 %) : la baseline non supervisée est fragile.
+- Sous **pollution (S3)**, le rappel moyen des cinq modèles chute de **0,142** (0 %) à **0,034** (10 %) : la baseline non supervisée est fragile (pour l'autoencodeur seul : 0,229 → 0,043).
 - **Contre-exemple de fuite volontairement rejeté :** une sélection supervisée par Random Forest atteint une PR-AUC de 0,992 parce qu'elle utilise l'étiquette ; elle n'est pas retenue.
 - **Limites :** UNSW-NB15 date de 2015 et reste synthétique ; le seuil p99 est un choix opérationnel, pas une vérité ; rien ne garantit un comportement identique sur du trafic réel chiffré actuel.
 
@@ -64,30 +64,29 @@ Cinq détecteurs partagent la même interface `fit(X)` / `score_samples(X)` avec
 | Fichier | Contenu |
 |---|---|
 | `report/rapport.pdf` | **Rapport professionnel, 14 pages** : page de garde avec logo de l'Université de Béjaïa, 11 sections, glossaire de 47 abréviations, 10 tableaux, 8 figures, bibliographie |
-| `slides/soutenance.pptx` | **15 diapositives** avec notes de présentation (~14 min 30) |
-| `results/tables/summary.md` | Synthèse chiffrée générée par le pipeline (S1, CV, S2, S3, audits) |
-| `results/figures/` | Les 18 figures produites par le pipeline (dont 8 dans le rapport, 4 dans les slides) |
+| `slides/presentation_soutenance_anomalies_zero_day.pptx` | **19 diapositives** (14 principales + références + 4 annexes), notes du présentateur sur chaque diapo |
+| `slides/build_presentation.py` | Script de génération du `.pptx` avec `python-pptx`, à partir des CSV et figures du dépôt |
+| `results/tables/summary.md` | Synthèse chiffrée de l'exécution de référence (S1, CV, S2, S3, audits) |
+| `results/figures/` | Les 18 figures produites par le pipeline (8 dans le rapport, 3 réutilisées dans les slides) |
 
 Le détail étape par étape (avec le *pourquoi* de chaque choix) et l'explication du code se trouvent dans les sections 1, 5 et 6 du rapport et dans les commentaires des modules `src/`.
 
+**Champs à compléter dans les slides :**
+- `[À COMPLÉTER : volume N de flux normaux/jour du réseau cible]` (diapo 11, pour convertir le FPR en alertes par jour) ;
+- `[À COMPLÉTER : URL publique du dépôt Git du projet]` (diapo 15, références).
+
 ---
 
-## 3. Reproduire le projet
+## 3. Relancer la génération de la présentation
 
-Prérequis : Python 3.10+ (testé sur Python 3.14, Windows 11, CPU i5-1135G7, 16 Go RAM).
+Prérequis : Python 3.10+ avec `python-pptx`, `matplotlib`, `pandas`, `Pillow` (testé sur Python 3.14, Windows 11, CPU i5-1135G7, 16 Go RAM).
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # Linux/Mac : source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/download_data.py   # télécharge les 2 CSV UNSW-NB15 dans data/raw/
-python scripts/run_all.py         # pipeline complet (~16 min, graine 42)
+py slides/build_presentation.py
 ```
 
-- Test rapide du pipeline : `python scripts/run_all.py --quick`.
-- Les données brutes ne sont **pas versionnées** (voir `.gitignore`) : elles sont téléchargées localement par `download_data.py`.
-
-`run_all.py` réécrit `results/tables/` et `results/figures/` à partir des données brutes ; les chiffres du rapport correspondent à l'exécution de référence (métadonnées dans `results/tables/run_metadata.json`). Le dossier `scripts/` est conservé car il contient les deux points d'entrée nécessaires à cette reproduction.
+Le script lit `results/tables/` et `results/figures/`, régénère les graphiques avec la palette de la présentation et produit `slides/presentation_soutenance_anomalies_zero_day.pptx`. Le dossier `scripts/` a été retiré de la remise ; le code source du pipeline reste dans `src/` et les résultats de l'exécution de référence dans `results/`.
 
 ---
 
@@ -96,11 +95,11 @@ python scripts/run_all.py         # pipeline complet (~16 min, graine 42)
 ```
 C:\Projet_AASR
 ├── README.md                        # Ce document : compréhension du projet + arborescence
-├── requirements.txt                 # Dépendances Python (scikit-learn, PyTorch, ReportLab, …)
+├── requirements.txt                 # Dépendances Python (numpy, pandas, scikit-learn, torch, …)
 ├── .gitignore                       # Exclut données brutes, caches et environnements
 │
 ├── data/                            # Données (contenu brut non versionné)
-│   ├── raw/                         #   CSV UNSW-NB15 téléchargés par scripts/download_data.py
+│   ├── raw/                         #   CSV UNSW-NB15 (non remis dans le dépôt)
 │   └── processed/                   #   fichiers intermédiaires éventuels
 │
 ├── src/                             # Code du pipeline (8 modules)
@@ -113,10 +112,6 @@ C:\Projet_AASR
 │   ├── experiments.py               #   scénarios S1 / S2 / S3 et sauvegarde des résultats
 │   └── visualization.py             #   génération des 18 figures
 │
-├── scripts/                         # Points d'entrée nécessaires à la reproduction
-│   ├── download_data.py             #   téléchargement des CSV officiels
-│   └── run_all.py                   #   reproduction complète du pipeline
-│
 ├── results/                         # Résultats réels de l'exécution de référence
 │   ├── figures/                     #   18 PNG (01 à 18)
 │   └── tables/                      #   CSV/JSON des métriques et audits + summary.md
@@ -125,7 +120,8 @@ C:\Projet_AASR
 │   └── rapport.pdf                  #   rapport professionnel (14 pages, logo université)
 │
 └── slides/
-    └── soutenance.pptx              #   présentation de soutenance (15 diapositives + notes)
+    ├── presentation_soutenance_anomalies_zero_day.pptx   # 19 diapositives + notes
+    └── build_presentation.py                             # script de génération (.pptx)
 ```
 
 **Lexique de lecture :** `S1` = baseline, `S2` = zero-day par famille, `S3` = pollution du train, `FPR` = taux de fausses alertes, `PR-AUC` = aire sous la courbe précision-rappel, `p99` = 99ᵉ percentile des scores de validation normale (seuil principal). Le glossaire complet (47 abréviations) se trouve dans `report/rapport.pdf`, section 2.
