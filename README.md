@@ -64,14 +64,11 @@ Cinq détecteurs partagent la même interface `fit(X)` / `score_samples(X)` avec
 | Fichier | Contenu |
 |---|---|
 | `report/rapport.pdf` | **Rapport professionnel, 14 pages** : page de garde avec logo de l'Université de Béjaïa, 11 sections, glossaire de 47 abréviations, 10 tableaux, 8 figures, bibliographie |
-| `report/rapport.md` | Source Markdown modifiable du rapport (régénère le PDF) |
 | `slides/soutenance.pptx` | **15 diapositives** avec notes de présentation (~14 min 30) |
-| `report/etapes_projet_detaillees.pdf` | **16 pages** : les 14 étapes du projet, le *pourquoi* de chaque choix |
-| `report/guide_code.pdf` | **79 pages** : explication **ligne par ligne** du code source |
 | `results/tables/summary.md` | Synthèse chiffrée générée par le pipeline (S1, CV, S2, S3, audits) |
 | `results/figures/` | Les 18 figures produites par le pipeline (dont 8 dans le rapport, 4 dans les slides) |
 
-Sources Markdown et PDF sont fournis ensemble : les `.md` permettent de modifier, les `.pdf` d'imprimer et de remettre directement.
+Le détail étape par étape (avec le *pourquoi* de chaque choix) et l'explication du code se trouvent dans les sections 1, 5 et 6 du rapport et dans les commentaires des modules `src/`.
 
 ---
 
@@ -89,15 +86,8 @@ python scripts/run_all.py         # pipeline complet (~16 min, graine 42)
 
 - Test rapide du pipeline : `python scripts/run_all.py --quick`.
 - Les données brutes ne sont **pas versionnées** (voir `.gitignore`) : elles sont téléchargées localement par `download_data.py`.
-- Régénérer les PDF depuis leur source Markdown :
 
-```bash
-py scripts/build_pdf.py
-py scripts/build_pdf.py --src report/etapes_projet_detaillees.md --out report/etapes_projet_detaillees.pdf
-py scripts/build_pdf.py --src report/guide_code.md --out report/guide_code.pdf
-```
-
-`run_all.py` réécrit `results/tables/` et `results/figures/` à partir des données brutes ; les chiffres du rapport correspondent à l'exécution de référence (métadonnées dans `results/tables/run_metadata.json`).
+`run_all.py` réécrit `results/tables/` et `results/figures/` à partir des données brutes ; les chiffres du rapport correspondent à l'exécution de référence (métadonnées dans `results/tables/run_metadata.json`). Le dossier `scripts/` est conservé car il contient les deux points d'entrée nécessaires à cette reproduction.
 
 ---
 
@@ -123,20 +113,16 @@ C:\Projet_AASR
 │   ├── experiments.py               #   scénarios S1 / S2 / S3 et sauvegarde des résultats
 │   └── visualization.py             #   génération des 18 figures
 │
-├── scripts/                         # Points d'entrée exécutables
+├── scripts/                         # Points d'entrée nécessaires à la reproduction
 │   ├── download_data.py             #   téléchargement des CSV officiels
-│   ├── run_all.py                   #   reproduction complète du pipeline
-│   └── build_pdf.py                 #   conversion Markdown → PDF (rapport et guides)
+│   └── run_all.py                   #   reproduction complète du pipeline
 │
 ├── results/                         # Résultats réels de l'exécution de référence
 │   ├── figures/                     #   18 PNG (01 à 18)
 │   └── tables/                      #   CSV/JSON des métriques et audits + summary.md
 │
-├── report/                          # Livrables écrits
-│   ├── rapport.md / rapport.pdf     #   rapport principal (14 pages)
-│   ├── etapes_projet_detaillees.md / .pdf   #   les 14 étapes expliquées (16 pages)
-│   ├── guide_code.md / .pdf         #   guide du code ligne par ligne (79 pages)
-│   └── assets/univ_logo.png         #   logo de l'Université de Béjaïa (page de garde)
+├── report/
+│   └── rapport.pdf                  #   rapport professionnel (14 pages, logo université)
 │
 └── slides/
     └── soutenance.pptx              #   présentation de soutenance (15 diapositives + notes)
@@ -151,6 +137,5 @@ C:\Projet_AASR
 - Jeu de données UNSW-NB15 : <https://research.unsw.edu.au/projects/unsw-nb15-dataset>
 - Miroir CSV : <https://github.com/ColdAsYou165/dataset_UNSWNB15> · classement train/test inversé : <https://github.com/sheatsley/datasets>
 - scikit-learn : <https://scikit-learn.org/stable/> · PyTorch : <https://pytorch.org/docs/stable/>
-- ReportLab : <https://www.reportlab.com/docs/reportlab-userguide.pdf> · python-pptx : <https://python-pptx.readthedocs.io/>
 
 Bibliographie scientifique complète : section 11 de `report/rapport.pdf`.
